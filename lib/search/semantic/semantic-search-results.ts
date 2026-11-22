@@ -75,6 +75,7 @@ export async function priceSemanticMatches(
           code: entry.profile.code,
           name: entry.profile.name,
           description: entry.profile.description,
+          size: entry.profile.size ?? null,
           tests: rosters.get(entry.profile.id) ?? [],
           price: { amount: price.price, currency: price.currencyCode },
           tatText: price.tatText,

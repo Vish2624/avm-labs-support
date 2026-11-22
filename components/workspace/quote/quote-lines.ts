@@ -24,6 +24,7 @@ export function toPackageLine(result: ProfileSearchResult | ProfileSuggestion): 
     code: result.code,
     name: result.name,
     tests: result.tests,
+    size: result.size ?? null,
     price: result.price,
     tatText: result.tatText,
     serviceType: result.serviceType,

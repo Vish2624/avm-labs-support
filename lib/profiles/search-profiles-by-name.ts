@@ -126,6 +126,7 @@ export async function searchProfilesByName(
       code: profile.code,
       name: profile.name,
       description: profile.description,
+      size: profile.size ?? null,
       tests: testsByProfileId.get(profile.id) ?? [],
       price: { amount: price.price, currency: price.currencyCode },
       tatText: price.tatText,

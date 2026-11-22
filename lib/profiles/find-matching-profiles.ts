@@ -57,6 +57,7 @@ export async function findMatchingProfiles(
       code: profile.code,
       name: profile.name,
       description: profile.description,
+      size: profile.size ?? null,
       tests: testsByProfileId.get(profile.id) ?? [],
       matchedTestIds: match.matchedTestIds,
       matchedCount: match.matchedCount,

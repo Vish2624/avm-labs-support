@@ -9,10 +9,17 @@ import type { Quotation, QuotationLineItem } from "@/types/quotation";
 // of text — the count alone is enough, and the agent can list them on request.
 const MAX_NAMED_PACKAGE_TESTS = 6;
 
+// The count is the one the website shows for the profile ("66 parameters";
+// a special profile's "24 tests"), so the customer sees the same number in
+// both places. A quote saved before sizes were sent falls back to its tests.
 function describePackageContents(item: QuotationLineItem): string | null {
-  if (item.kind !== "package" || item.tests.length === 0) return null;
-  const count = `${item.tests.length} test${item.tests.length === 1 ? "" : "s"}`;
-  if (item.tests.length > MAX_NAMED_PACKAGE_TESTS) return count;
+  if (item.kind !== "package") return null;
+  const size = item.size ?? (item.tests.length > 0 ? { count: item.tests.length, unit: "tests" as const } : null);
+  if (!size) return null;
+  const count = `${size.count} ${size.count === 1 ? size.unit.slice(0, -1) : size.unit}`;
+  // A special profile's typed test names are only partly linked to tests, so they aren't listed.
+  if (item.tests.length === 0 || item.tests.length > MAX_NAMED_PACKAGE_TESTS) return count;
+  if (size.unit === "tests" && size.count !== item.tests.length) return count;
   return `${count} (${item.tests.map((test) => test.officialName).join(", ")})`;
 }
 

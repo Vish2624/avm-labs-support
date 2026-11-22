@@ -44,6 +44,7 @@ export async function findWebsiteSuggestions(
         code: profile.code,
         name: profile.name,
         description: profile.description,
+        size: profile.size ?? null,
         tests: rosters.get(profile.id) ?? [],
         matchedTestIds: matched,
         matchedCount: matched.length,

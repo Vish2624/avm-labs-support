@@ -1,7 +1,7 @@
 import type { Money } from "@/lib/pricing/money";
 import type { ServiceType } from "@/lib/constants/service-types";
 import type { AvailabilityStatus } from "@/lib/constants/availability";
-import type { ProfileTestSummary } from "@/types/profile";
+import type { ProfileSize, ProfileTestSummary } from "@/types/profile";
 
 /**
  * Fields every quotation line carries, whether it's a single test or a
@@ -31,6 +31,8 @@ export interface QuotationPackageLine extends QuotationLineBase {
   kind: "package";
   profileId: string;
   tests: ProfileTestSummary[];
+  /** Its size as the website shows it ("66 parameters"); missing on quotes saved before it was added. */
+  size?: ProfileSize | null;
 }
 
 export type QuotationLineItem = QuotationTestLine | QuotationPackageLine;

@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { Profile, ProfilePrice } from "@/types/profile";
 import type { ServiceType } from "@/lib/constants/service-types";
 import { cachedCatalogRead, invalidatesCatalog } from "@/lib/database/catalog-cache";
+import { parameterCount, profileSize } from "@/lib/profiles/profile-size";
 import { fetchAllRows } from "./fetch-all-rows";
 
 const PROFILE_COLUMNS = "id, code, name, description, active, created_at, updated_at";
@@ -35,6 +36,9 @@ export interface ProfileWithTestIds {
 }
 
 interface ProfileWithTestsRow extends ProfileRow {
+  kind: "profile" | "special" | null;
+  subs: unknown;
+  testCount: unknown;
   profile_tests: { test_id: string }[];
 }
 
@@ -66,17 +70,36 @@ export async function listAllProfilesWithTestSelections(): Promise<
 export function listActiveProfilesWithTests(): Promise<ProfileWithTestIds[]> {
   return cachedCatalogRead("profiles:active", async () => {
     const supabase = createAdminClient();
-    const { data, error } = await supabase
-      .from("profiles")
-      .select(`${PROFILE_COLUMNS}, profile_tests(test_id)`)
-      .eq("active", true);
+    const [{ data, error }, testRows] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select(
+          `${PROFILE_COLUMNS}, kind:website_kind, subs:details->subs, testCount:details->testCount, profile_tests(test_id)`
+        )
+        .eq("active", true),
+      fetchAllRows<{ id: string; parameters: unknown }>((from, to) =>
+        supabase
+          .from("tests")
+          .select("id, parameters:details->parameters")
+          .eq("active", true)
+          .order("id")
+          .range(from, to)
+      ),
+    ]);
 
     if (error) throw error;
 
-    return ((data ?? []) as ProfileWithTestsRow[]).map((row) => ({
-      profile: mapProfile(row),
-      testIds: row.profile_tests.map((pt) => pt.test_id),
-    }));
+    const parametersByTest = new Map(testRows.map((row) => [row.id, parameterCount(row.parameters)]));
+    return ((data ?? []) as ProfileWithTestsRow[]).map((row) => {
+      const testIds = row.profile_tests.map((pt) => pt.test_id);
+      return {
+        profile: {
+          ...mapProfile(row),
+          size: profileSize({ kind: row.kind, testIds, subs: row.subs, testCount: row.testCount }, parametersByTest),
+        },
+        testIds,
+      };
+    });
   });
 }
 

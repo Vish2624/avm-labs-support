@@ -2,6 +2,16 @@ import type { ServiceType } from "@/lib/constants/service-types";
 import type { AvailabilityStatus } from "@/lib/constants/availability";
 import type { Money } from "@/lib/pricing/money";
 
+/**
+ * How big a profile is, counted the way the website shows it: a profile's
+ * parameters ("66 parameters"), a special profile's tests ("24 tests").
+ * See lib/profiles/profile-size.ts.
+ */
+export interface ProfileSize {
+  count: number;
+  unit: "parameters" | "tests";
+}
+
 /** Mirrors `profiles`. */
 export interface Profile {
   id: string;
@@ -11,6 +21,8 @@ export interface Profile {
   active: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Set on the active catalogue (listActiveProfilesWithTests); null when the website sent nothing to count. */
+  size?: ProfileSize | null;
 }
 
 /** Mirrors `profile_tests` — which tests belong to a profile. */
@@ -65,6 +77,8 @@ export interface ProfileSuggestion {
   matchedCount: number;
   requestedCount: number;
   profileTestCount: number;
+  /** The profile's size as the website shows it (see ProfileSize). */
+  size?: ProfileSize | null;
   /** matchedCount / requestedCount, 0-100. On the Quote's suggestions: the share of quote items it takes over, as on the website. */
   matchPercentage: number;
   price: Money;
@@ -101,6 +115,8 @@ export interface ProfileSearchResult {
   name: string;
   description: string | null;
   tests: ProfileTestSummary[];
+  /** The profile's size as the website shows it (see ProfileSize). */
+  size?: ProfileSize | null;
   price: Money;
   tatText: string;
   availability: AvailabilityStatus;
