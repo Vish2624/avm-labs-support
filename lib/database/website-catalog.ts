@@ -3,17 +3,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { cachedCatalogRead } from "./catalog-cache";
 import { fetchAllRows } from "./fetch-all-rows";
 import { getLocationById } from "./locations";
-import type { LocationCode } from "@/lib/constants/locations";
+import { WEBSITE_COUNTRY, type LocationCode } from "@/lib/constants/locations";
 import type { SuggestionProfile, SuggestionRules, SuggestionTest } from "@/lib/profiles/website-suggestions";
 import {
   buildWebsiteSearchExtras,
   type WebsiteSearchExtras,
   type WebsiteSearchProfile,
 } from "@/lib/search/catalog/website-extras";
-
-// Which website country each location takes its prices and rules from.
-// Same mapping as apply_website_catalog() (supabase/migrations/20261115120000_website_catalog.sql).
-const WEBSITE_COUNTRY: Record<LocationCode, string> = { DUB: "AE", RUH: "SA", KHO: "SA", BAH: "BH" };
 
 const minorUnit = (currencyCode: string) => (currencyCode === "BHD" ? 1000 : 100);
 
@@ -22,6 +18,8 @@ interface TestRow {
   website_id: string;
   /** details->categories: the website's test categories (a JSON array). */
   categories: unknown;
+  /** details->offIn: the website countries where the test isn't offered. */
+  offIn: unknown;
 }
 
 interface PriceRow {
@@ -87,7 +85,7 @@ export function loadWebsiteSuggestionData(locationId: string): Promise<WebsiteSu
       fetchAllRows<TestRow>((from, to) =>
         supabase
           .from("tests")
-          .select("id, website_id, categories:details->categories")
+          .select("id, website_id, categories:details->categories, offIn:details->offIn")
           .eq("active", true)
           .not("website_id", "is", null)
           .order("id")
@@ -118,12 +116,16 @@ export function loadWebsiteSuggestionData(locationId: string): Promise<WebsiteSu
     if (syncResult.error) throw syncResult.error;
 
     const priceByTest = new Map(priceRows.map((row) => [row.test_id, row.price]));
-    const tests = testRows.map((row) => ({
-      id: row.id,
-      websiteId: row.website_id,
-      price: priceByTest.get(row.id) ?? 0,
-      categories: Array.isArray(row.categories) ? row.categories.filter((c): c is string => typeof c === "string") : [],
-    }));
+    // A test the website doesn't offer in this location's country isn't part of anything here, profiles included.
+    const websiteCountry = WEBSITE_COUNTRY[location.code];
+    const tests = testRows
+      .filter((row) => !(Array.isArray(row.offIn) && row.offIn.includes(websiteCountry)))
+      .map((row) => ({
+        id: row.id,
+        websiteId: row.website_id,
+        price: priceByTest.get(row.id) ?? 0,
+        categories: Array.isArray(row.categories) ? row.categories.filter((c): c is string => typeof c === "string") : [],
+      }));
     const live = new Set(tests.map((test) => test.id));
     const profiles = ((profileResult.data ?? []) as ProfileRow[]).map((row) => ({
       id: row.id,
@@ -135,7 +137,7 @@ export function loadWebsiteSuggestionData(locationId: string): Promise<WebsiteSu
     }));
 
     const country = (syncResult.data?.rules as Record<string, { minBill: number; hcFree: number }> | null)?.[
-      WEBSITE_COUNTRY[location.code]
+      websiteCountry
     ];
     const unit = minorUnit(location.currencyCode);
     const rules = country

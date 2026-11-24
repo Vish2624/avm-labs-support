@@ -36,7 +36,7 @@ export async function browseTests(locationId: string, serviceType: ServiceType):
 
 /** Every active package priced at this location + service type, A–Z by name. */
 export async function browseProfiles(locationId: string, serviceType: ServiceType): Promise<ProfileSearchResult[]> {
-  const profiles = await listActiveProfilesWithTests();
+  const profiles = await listActiveProfilesWithTests(locationId);
   const pricingByProfileId = await getProfilePricing(
     profiles.map(({ profile }) => profile.id),
     locationId,

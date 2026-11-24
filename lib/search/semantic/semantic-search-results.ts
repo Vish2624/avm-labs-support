@@ -42,7 +42,7 @@ export async function priceSemanticMatches(
 
   const [tests, profiles, pricesByType, profilePricing] = await Promise.all([
     listActiveTests(),
-    listActiveProfilesWithTests(),
+    listActiveProfilesWithTests(locationId),
     Promise.all(testServiceTypes.map((type) => getCurrentPricesForSearch(testIds, locationId, type))),
     getProfilePricing(profileIds, locationId, packageServiceType),
   ]);

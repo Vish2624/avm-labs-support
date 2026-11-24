@@ -42,7 +42,7 @@ export async function loadPricedCatalog(
 ): Promise<PricedCatalog> {
   const [tests, profiles, collection, profileFasting] = await Promise.all([
     listActiveTests(),
-    listActiveProfilesWithTests(),
+    listActiveProfilesWithTests(locationId),
     listTestCollection(),
     listProfileFasting(),
   ]);

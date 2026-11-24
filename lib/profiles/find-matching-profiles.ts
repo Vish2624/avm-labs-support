@@ -21,7 +21,7 @@ export async function findMatchingProfiles(
 ): Promise<ProfileSuggestion[]> {
   if (testIds.length === 0) return [];
 
-  const profiles = await listActiveProfilesWithTests();
+  const profiles = await listActiveProfilesWithTests(locationId);
 
   const matches = rankProfileMatches(
     profiles.map(({ profile, testIds: profileTestIds }) =>

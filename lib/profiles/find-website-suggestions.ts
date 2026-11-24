@@ -24,7 +24,7 @@ export async function findWebsiteSuggestions(
 
   const ids = ranked.map((s) => s.profileId);
   const [profiles, pricing, rosters] = await Promise.all([
-    listActiveProfilesWithTests(),
+    listActiveProfilesWithTests(locationId),
     getProfilePricing(ids, locationId, "in_house"),
     hydrateProfileTests(new Map(data.profiles.filter((p) => ids.includes(p.id)).map((p) => [p.id, p.testIds]))),
   ]);

@@ -4,7 +4,9 @@ import type { Profile, ProfilePrice } from "@/types/profile";
 import type { ServiceType } from "@/lib/constants/service-types";
 import { cachedCatalogRead, invalidatesCatalog } from "@/lib/database/catalog-cache";
 import { parameterCount, profileSize } from "@/lib/profiles/profile-size";
+import { WEBSITE_COUNTRY } from "@/lib/constants/locations";
 import { fetchAllRows } from "./fetch-all-rows";
+import { listActiveLocations } from "./locations";
 
 const PROFILE_COLUMNS = "id, code, name, description, active, created_at, updated_at";
 
@@ -63,11 +65,48 @@ export async function listAllProfilesWithTestSelections(): Promise<
   }));
 }
 
+interface ActiveProfiles {
+  rows: ProfileWithTestsRow[];
+  parametersByTest: Map<string, number>;
+  /** Each test the website doesn't offer somewhere, with those countries (details.offIn). */
+  offIn: Map<string, string[]>;
+  /** The list per website country (null: no country), worked out once per catalog read. */
+  byCountry: Map<string | null, ProfileWithTestIds[]>;
+}
+
 /**
  * Every active profile with its component test ids — the candidate set
  * findMatchingProfiles() ranks against (see lib/profiles/calculate-profile-match.ts).
+ * With a location, a test the website doesn't offer in that location's
+ * country (offIn) is left out of every profile there, and the profile's size
+ * follows, as on the website. Prices are untouched.
  */
-export function listActiveProfilesWithTests(): Promise<ProfileWithTestIds[]> {
+export async function listActiveProfilesWithTests(locationId?: string): Promise<ProfileWithTestIds[]> {
+  const [active, country] = await Promise.all([readActiveProfiles(), locationId ? countryOf(locationId) : null]);
+  const cached = active.byCountry.get(country);
+  if (cached) return cached;
+  const offered = (id: string) => !country || !(active.offIn.get(id) ?? []).includes(country);
+  const list = active.rows.map((row) => {
+    const testIds = row.profile_tests.map((pt) => pt.test_id).filter(offered);
+    return {
+      profile: {
+        ...mapProfile(row),
+        size: profileSize({ kind: row.kind, testIds, subs: row.subs, testCount: row.testCount }, active.parametersByTest),
+      },
+      testIds,
+    };
+  });
+  active.byCountry.set(country, list);
+  return list;
+}
+
+/** The website country a location takes its catalog from; null for an unknown location. */
+async function countryOf(locationId: string): Promise<string | null> {
+  const location = (await listActiveLocations()).find((l) => l.id === locationId);
+  return location ? (WEBSITE_COUNTRY[location.code] ?? null) : null;
+}
+
+function readActiveProfiles(): Promise<ActiveProfiles> {
   return cachedCatalogRead("profiles:active", async () => {
     const supabase = createAdminClient();
     const [{ data, error }, testRows] = await Promise.all([
@@ -77,10 +116,10 @@ export function listActiveProfilesWithTests(): Promise<ProfileWithTestIds[]> {
           `${PROFILE_COLUMNS}, kind:website_kind, subs:details->subs, testCount:details->testCount, profile_tests(test_id)`
         )
         .eq("active", true),
-      fetchAllRows<{ id: string; parameters: unknown }>((from, to) =>
+      fetchAllRows<{ id: string; parameters: unknown; offIn: unknown }>((from, to) =>
         supabase
           .from("tests")
-          .select("id, parameters:details->parameters")
+          .select("id, parameters:details->parameters, offIn:details->offIn")
           .eq("active", true)
           .order("id")
           .range(from, to)
@@ -89,17 +128,18 @@ export function listActiveProfilesWithTests(): Promise<ProfileWithTestIds[]> {
 
     if (error) throw error;
 
-    const parametersByTest = new Map(testRows.map((row) => [row.id, parameterCount(row.parameters)]));
-    return ((data ?? []) as ProfileWithTestsRow[]).map((row) => {
-      const testIds = row.profile_tests.map((pt) => pt.test_id);
-      return {
-        profile: {
-          ...mapProfile(row),
-          size: profileSize({ kind: row.kind, testIds, subs: row.subs, testCount: row.testCount }, parametersByTest),
-        },
-        testIds,
-      };
-    });
+    return {
+      rows: (data ?? []) as ProfileWithTestsRow[],
+      parametersByTest: new Map(testRows.map((row) => [row.id, parameterCount(row.parameters)])),
+      offIn: new Map(
+        testRows.flatMap((row) =>
+          Array.isArray(row.offIn) && row.offIn.length
+            ? [[row.id, row.offIn.filter((c): c is string => typeof c === "string")] as const]
+            : []
+        )
+      ),
+      byCountry: new Map(),
+    };
   });
 }
 

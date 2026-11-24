@@ -45,7 +45,7 @@ export async function searchProfilesByName(
   if (variants.length === 0) return [];
 
   const [profiles, tests, aliases, extras] = await Promise.all([
-    listActiveProfilesWithTests(),
+    listActiveProfilesWithTests(locationId),
     listActiveTests(),
     listActiveAliases(),
     loadWebsiteSearchExtras(),
