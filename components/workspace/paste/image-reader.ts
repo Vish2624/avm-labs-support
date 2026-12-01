@@ -127,26 +127,77 @@ export function preloadImageReader(): void {
   });
 }
 
-/** Longest side of the copy sent to the server — plenty for handwriting, and small to upload. */
-const UPLOAD_MAX_SIDE = 1600;
+/**
+ * Longest side of each image sent to the server. Gemini reads at most about
+ * this much detail per image, so a bigger photo only costs upload time.
+ */
+const UPLOAD_MAX_SIDE = 2400;
+/**
+ * A tall screenshot (a long WhatsApp chat, a scrolled report) squeezed into
+ * one image loses its text, so it is cut into slices no taller than this
+ * many times their width, overlapping so no line is cut in half unread.
+ * One phone screen (up to 9:21) stays whole.
+ */
+const SLICE_MAX_ASPECT = 2.4;
+const SLICE_OVERLAP = 0.08;
+/** Most slices sent (the server's limit); taller images get narrower slices instead. */
+const MAX_SLICES = 8;
+/** Keeps the whole upload under Vercel's ~4.5 MB request limit. */
+const UPLOAD_MAX_BYTES = 3.5 * 1024 * 1024;
 
-/** A JPEG copy of the image, no bigger than UPLOAD_MAX_SIDE (the original if it can't be decoded). */
-async function shrinkForUpload(image: Blob): Promise<Blob> {
+function canvasToJpeg(canvas: HTMLCanvasElement, quality: number): Promise<Blob | null> {
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+}
+
+/**
+ * JPEG copies of the image for the server: one, or overlapping slices of a
+ * tall screenshot, each no bigger than UPLOAD_MAX_SIDE. The original if it
+ * can't be decoded.
+ */
+async function prepareForUpload(image: Blob): Promise<Blob[]> {
+  let bitmap: ImageBitmap;
   try {
-    const bitmap = await createImageBitmap(image);
-    const scale = Math.min(1, UPLOAD_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    const context = canvas.getContext("2d");
-    if (!context) return image;
-    context.imageSmoothingQuality = "high";
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
-    return blob ?? image;
+    bitmap = await createImageBitmap(image);
   } catch {
-    return image;
+    return [image];
+  }
+  try {
+    const { width, height } = bitmap;
+    // Slice height in source pixels, and how far each slice starts below the last.
+    let sliceHeight = Math.min(height, Math.round(width * SLICE_MAX_ASPECT));
+    let step = Math.round(sliceHeight * (1 - SLICE_OVERLAP));
+    let count = height <= sliceHeight ? 1 : Math.ceil((height - sliceHeight) / step) + 1;
+    if (count > MAX_SLICES) {
+      count = MAX_SLICES;
+      sliceHeight = Math.ceil(height / (MAX_SLICES - (MAX_SLICES - 1) * SLICE_OVERLAP));
+      step = Math.round(sliceHeight * (1 - SLICE_OVERLAP));
+    }
+    const scale = Math.min(1, UPLOAD_MAX_SIDE / Math.max(width, sliceHeight));
+    const canvases = Array.from({ length: count }, (_, i) => {
+      const top = Math.min(i * step, height - sliceHeight);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(sliceHeight * scale);
+      const context = canvas.getContext("2d");
+      if (!context) return null;
+      context.imageSmoothingQuality = "high";
+      // White under transparent PNG areas, which JPEG would turn black.
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, top, width, sliceHeight, 0, 0, canvas.width, canvas.height);
+      return canvas;
+    });
+    if (canvases.some((canvas) => canvas === null)) return [image];
+    // Best quality that fits. Over the limit even at the lowest, the original
+    // is sent as before: the server refuses it and the in-browser reader runs.
+    for (const quality of [0.92, 0.82, 0.7, 0.55]) {
+      const blobs = await Promise.all(canvases.map((canvas) => canvasToJpeg(canvas!, quality)));
+      if (blobs.some((blob) => blob === null)) return [image];
+      if (blobs.reduce((sum, blob) => sum + blob!.size, 0) <= UPLOAD_MAX_BYTES) return blobs as Blob[];
+    }
+    return [image];
+  } finally {
+    bitmap.close();
   }
 }
 
@@ -169,7 +220,7 @@ export interface ImageRead {
 async function readWithServer(image: Blob, scope: ImageReadScope): Promise<ImageRead | null> {
   if (serverReaderMissing) return null;
   const form = new FormData();
-  form.append("image", await shrinkForUpload(image), "image.jpg");
+  (await prepareForUpload(image)).forEach((part, i) => form.append("image", part, `image-${i + 1}.jpg`));
   form.append("locationId", scope.locationId);
   form.append("serviceType", scope.serviceType);
   try {

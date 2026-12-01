@@ -8,11 +8,13 @@ import { SERVICE_TYPES, isServiceType } from "@/lib/constants/service-types";
 
 /** Vercel caps a request body at ~4.5 MB; the client shrinks images well below this first. */
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+/** A tall screenshot comes as overlapping slices (image-reader.ts); more than this is not a real paste. */
+const MAX_SLICES = 8;
 
 // Image reader for the Support Workspace's "Paste text or image" tab.
-// One Gemini request (free-tier key, GEMINI_API_KEY_IMAGE) reads the image —
-// handwriting too — and picks the catalog codes it asks for; they are priced
-// here straight away, so the reply carries both the text for the paste box
+// One Gemini request (free-tier key, GEMINI_API_KEY_IMAGE; the full Flash
+// models at high image resolution) reads the image — handwriting too — and
+// picks the catalog codes it asks for; they are priced here straight away, so the reply carries both the text for the paste box
 // and the finished results (no second request). Prices and matches still
 // come only from the DB. Without a key this answers 501 and the client uses
 // the free in-browser reader (components/workspace/paste/image-reader.ts).
@@ -25,13 +27,17 @@ export async function POST(request: NextRequest) {
   }
 
   const form = await request.formData().catch(() => null);
-  const image = form?.get("image");
+  const images = form?.getAll("image") ?? [];
   const locationId = form?.get("locationId");
   const serviceType = form?.get("serviceType");
-  if (!(image instanceof Blob) || !image.type.startsWith("image/")) {
+  if (
+    images.length === 0 ||
+    images.length > MAX_SLICES ||
+    !images.every((image): image is File => image instanceof Blob && image.type.startsWith("image/"))
+  ) {
     return NextResponse.json({ error: "An image file is required" }, { status: 400 });
   }
-  if (image.size > MAX_IMAGE_BYTES) {
+  if (images.reduce((total, image) => total + image.size, 0) > MAX_IMAGE_BYTES) {
     return NextResponse.json({ error: "That image is too large." }, { status: 413 });
   }
   if (typeof locationId !== "string" || !locationId) {
@@ -43,8 +49,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "serviceType must be all, in_house or outsource" }, { status: 400 });
   }
 
-  const base64 = Buffer.from(await image.arrayBuffer()).toString("base64");
-  const aiList = await aiReadImageTests({ mimeType: image.type, base64 }, locationId, serviceTypes).catch(() => null);
+  const parts = await Promise.all(
+    images.map(async (image) => ({ mimeType: image.type, base64: Buffer.from(await image.arrayBuffer()).toString("base64") }))
+  );
+  const aiList = await aiReadImageTests(parts, locationId, serviceTypes).catch(() => null);
   if (aiList === null) {
     return NextResponse.json({ error: "Image AI request failed" }, { status: 502 });
   }

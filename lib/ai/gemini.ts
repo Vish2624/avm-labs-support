@@ -31,6 +31,10 @@ export interface GeminiCallOptions {
   hedgeAfterMs?: number;
   /** Ask for a JSON reply (responseMimeType application/json): no markdown fences, fewer parse failures. */
   json?: boolean;
+  /** How many requests a hedged call starts at once (default: one per model). */
+  parallel?: number;
+  /** Read images at high resolution — small print and handwriting in photos and long screenshots. */
+  highResImages?: boolean;
 }
 
 /**
@@ -41,6 +45,20 @@ export interface GeminiCallOptions {
 export const READER_MODELS: readonly GeminiModelTry[] = [
   { model: "gemini-3.1-flash-lite", timeoutMs: 9_000 },
   { model: "gemini-3.5-flash-lite", timeoutMs: 15_000 },
+];
+
+/**
+ * For prescription images: the full Flash models read handwriting and
+ * small print better than Flash Lite, and a little thinking ("low") stops
+ * items in a long list being skipped. The Lite models are the fallback when
+ * the Flash ones are busy (503s) or out of free quota. Timed Dec 2026 on a
+ * 16-test screenshot: 3-4 s each, all 16 read.
+ */
+export const IMAGE_MODELS: readonly GeminiModelTry[] = [
+  { model: "gemini-3.5-flash", timeoutMs: 25_000, thinkingLevel: "low" },
+  { model: "gemini-3-flash-preview", timeoutMs: 25_000, thinkingLevel: "low" },
+  { model: "gemini-3.5-flash-lite", timeoutMs: 20_000, thinkingLevel: "low" },
+  { model: "gemini-3.1-flash-lite", timeoutMs: 15_000, thinkingLevel: "low" },
 ];
 
 export type GeminiPart = { text: string } | { inline_data: { mime_type: string; data: string } };
@@ -124,9 +142,9 @@ export async function geminiGenerate(
   options: GeminiCallOptions = {}
 ): Promise<string | null> {
   const keys = await keysFor(role);
-  const request: GeminiRequest = { parts, json: options.json ?? false };
+  const request: GeminiRequest = { parts, json: options.json ?? false, highResImages: options.highResImages ?? false };
   const text = options.hedgeAfterMs
-    ? await generateHedged(keys, request, models, FEATURE[role], options.hedgeAfterMs)
+    ? await generateHedged(keys, request, models, FEATURE[role], options.hedgeAfterMs, options.parallel)
     : await generateInTurn(keys, request, models, FEATURE[role]);
   if (text === null && keys.length > 0) {
     recordAppEvent({
@@ -140,7 +158,7 @@ export async function geminiGenerate(
 }
 
 /** What is sent, whichever key/model ends up answering. */
-type GeminiRequest = { parts: GeminiPart[]; json: boolean };
+type GeminiRequest = { parts: GeminiPart[]; json: boolean; highResImages: boolean };
 
 type KeyChoice = {
   /** api_keys id, for counting calls; null before the table exists. */
@@ -185,7 +203,8 @@ function generateHedged(
   request: GeminiRequest,
   models: readonly GeminiModelTry[],
   feature: string,
-  hedgeAfterMs: number
+  hedgeAfterMs: number,
+  parallel = models.length
 ): Promise<string | null> {
   // Every key × model, ordered so consecutive attempts use a different key
   // and alternate models: k1·m1, k2·m2, k3·m1, k4·m2, then the other pairs.
@@ -201,7 +220,7 @@ function generateHedged(
     });
   }
   if (queue.length === 0) return Promise.resolve(null);
-  const startWith = Math.min(models.length, queue.length);
+  const startWith = Math.max(1, Math.min(parallel, queue.length));
   const cancel = new AbortController();
 
   return new Promise((resolve) => {
@@ -232,7 +251,7 @@ function generateHedged(
       // Still waiting after a while: race the next key too.
       if (next < queue.length) hedgeTimer = setTimeout(launch, hedgeAfterMs);
     };
-    // One request per model straight away.
+    // One request per model (or `parallel`) straight away.
     for (let i = 0; i < startWith; i++) launch();
   });
 }
@@ -241,7 +260,7 @@ function generateHedged(
 async function attempt(
   { id, apiKey, keyRole, label, own }: KeyChoice,
   { model, timeoutMs, thinkingLevel = "minimal", temperature = 0 }: GeminiModelTry,
-  { parts, json }: GeminiRequest,
+  { parts, json, highResImages }: GeminiRequest,
   feature: string,
   cancelled?: AbortSignal
 ): Promise<string | null> {
@@ -263,6 +282,7 @@ async function attempt(
           temperature,
           thinkingConfig: { thinkingLevel },
           ...(json ? { responseMimeType: "application/json" } : {}),
+          ...(highResImages ? { mediaResolution: "MEDIA_RESOLUTION_HIGH" } : {}),
         },
       }),
       signal: cancelled ? AbortSignal.any([timeout, cancelled]) : timeout,

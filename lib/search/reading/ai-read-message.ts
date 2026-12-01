@@ -1,5 +1,5 @@
 import "server-only";
-import { READER_MODELS, geminiGenerate } from "@/lib/ai/gemini";
+import { IMAGE_MODELS, READER_MODELS, geminiGenerate } from "@/lib/ai/gemini";
 import { browseProfiles, browseTests } from "../catalog/browse-catalog";
 import { isPackage } from "../matching/is-package-name";
 import { listActiveAliases } from "@/lib/database/aliases";
@@ -53,24 +53,31 @@ export async function aiListRequestedTests(
 /** An agent is waiting on the paste tab: race another key if Gemini hasn't answered by then. */
 const HEDGE_AFTER_MS = 3500;
 
-const IMAGE_INSTRUCTIONS = `You help a diagnostic lab's support agent. The image is a doctor's prescription, a lab request form, or a screenshot of a customer's message — often handwritten. Below is the lab's list of tests and profiles at this branch, one per line as "CODE | name".
+const IMAGE_INSTRUCTIONS = `You help a diagnostic lab's support agent. The image is a doctor's prescription, a lab request form, or a screenshot of a customer's message — printed, typed or handwritten. When there are several images, they are consecutive parts of one tall image, top to bottom, overlapping a little: treat them as one and never list an item twice because it appears in two parts. Below is the lab's list of tests and profiles at this branch, one per line as "CODE | name".
 
-Read the image and find every lab test or profile it asks for, and reply with one line per item:
-- If it is in the list, write its CODE exactly as listed. Match by meaning, not only spelling: fix handwriting, and count abbreviations and common names ("CBC"/"CBP"/"Hb" = the complete blood count or hemogram, "RFT" = kidney function tests, "vit d" = vitamin D, "S. creatinine" = serum creatinine).
-- Prefer a profile when the image names a profile or panel ("lipid profile", "kidney function"); otherwise the single test.
-- If it is NOT in the list, write "${NOT_LISTED}" followed by the test's usual name (e.g. "${NOT_LISTED}Vitamin K").
-- Split combined items ("Vit D + B12" = two lines). Never repeat an item.
-Ignore everything that is not a test request: patient and doctor names, dates, ages, addresses, phone numbers, clinic details, stamps, signatures, symptoms, diagnoses and medicines. If a word can't be read, leave it out rather than guessing.
-Reply with the lines only — no numbering, bullets or explanations. If nothing is asked for, reply with nothing.`;
+Go through the WHOLE image, top to bottom, and list EVERY lab test or profile it asks for. Do not skip any: a list of 20 tests gives 20 items. On a form with tick boxes, list only the ticked or circled ones.
+For each item give:
+- "read": the item as written in the image (fix obvious handwriting slips).
+- "code": its CODE from the list, copied exactly, if it is there. Match by meaning, not only spelling: abbreviations and common names count ("CBC"/"CBP"/"Hb" = the complete blood count or hemogram, "RFT"/"KFT" = kidney function tests, "vit d" = vitamin D, "S. creatinine" = serum creatinine, "FBS"/"fasting sugar" = fasting glucose). Prefer a profile when the image names a profile or panel ("lipid profile", "kidney function"); otherwise the single test. Use "" when it is not in the list — never pick a different test just because the name looks similar ("Vitamin K" is not Potassium).
+Split combined items ("Vit D + B12" = two items). Never repeat an item. If a word is hard to read, still include your best reading rather than leaving it out.
+Ignore everything that is not a test request: patient and doctor names, dates, ages, addresses, phone numbers, clinic details, stamps, signatures, symptoms, diagnoses, medicines, greetings and questions.
+Reply in JSON only: {"items":[{"read":"...","code":"..."}]}. If nothing is asked for: {"items":[]}.`;
+
+/** Image reads are slower than text (and use the stronger models): race another key/model after this long. */
+const IMAGE_HEDGE_AFTER_MS = 7000;
 
 /**
  * aiListRequestedTests() for a prescription/message image, in one Gemini
  * request: the image is read and matched to catalog codes together, rather
- * than read into names first and matched in a second request. Null when
+ * than read into names first and matched in a second request. A tall
+ * screenshot arrives as several overlapping slices (image-reader.ts), sent
+ * together. Each item comes back with what was written as well as its code
+ * — listing them one by one keeps the model from skipping lines, and an
+ * item not in the list is reported as written. Null when
  * Gemini isn't configured or didn't answer.
  */
 export async function aiReadImageTests(
-  image: { mimeType: string; base64: string },
+  images: readonly { mimeType: string; base64: string }[],
   locationId: string,
   serviceTypes: readonly ServiceType[]
 ): Promise<{ codes: string; notListed: string[] } | null> {
@@ -79,14 +86,50 @@ export async function aiReadImageTests(
 
   const reply = await geminiGenerate(
     [
-      { inline_data: { mime_type: image.mimeType, data: image.base64 } },
+      ...images.map((image) => ({ inline_data: { mime_type: image.mimeType, data: image.base64 } })),
       { text: `${IMAGE_INSTRUCTIONS}\n\nLAB LIST:\n${catalogLines.join("\n")}` },
     ],
-    READER_MODELS,
+    IMAGE_MODELS,
     "image",
-    { hedgeAfterMs: HEDGE_AFTER_MS }
+    { hedgeAfterMs: IMAGE_HEDGE_AFTER_MS, parallel: 2, json: true, highResImages: true }
   );
-  return reply === null ? null : codesAndNotListed(reply);
+  if (reply === null) return null;
+  const items = imageItems(reply);
+  // Not the JSON asked for: read it as the plain one-per-line reply.
+  if (items === null) return codesAndNotListed(reply);
+  // Codes as listed, looked up whatever case the model wrote them in.
+  const known = new Map(
+    catalogLines.map((line) => {
+      const code = line.slice(0, line.indexOf(" | "));
+      return [code.toUpperCase(), code] as const;
+    })
+  );
+  const codes: string[] = [];
+  const notListed: string[] = [];
+  for (const { read, code } of items) {
+    const listed = known.get(code.toUpperCase());
+    if (listed) codes.push(listed);
+    // Not in the list (or a code that isn't real): reported as read, and
+    // extractFromAiList still checks it for an exact code/name/alias.
+    else if (read || code) notListed.push(read || code);
+  }
+  return { codes: [...new Set(codes)].join("\n"), notListed: [...new Set(notListed)] };
+}
+
+/** The items in an image reader's JSON reply, or null if it isn't that JSON. */
+function imageItems(reply: string): { read: string; code: string }[] | null {
+  const json = reply.slice(reply.indexOf("{"), reply.lastIndexOf("}") + 1);
+  try {
+    const parsed = JSON.parse(json) as { items?: unknown };
+    if (!Array.isArray(parsed.items)) return null;
+    return parsed.items.map((item: { read?: unknown; code?: unknown }) => ({
+      read: typeof item?.read === "string" ? item.read.trim() : "",
+      // Just the code, if the model copied the whole "CODE | name" line.
+      code: typeof item?.code === "string" ? item.code.split("|")[0].trim() : "",
+    }));
+  } catch {
+    return null;
+  }
 }
 
 /** Splits a reader reply into catalog codes and the "?"-marked items that aren't listed. */
