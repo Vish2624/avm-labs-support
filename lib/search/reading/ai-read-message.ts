@@ -3,6 +3,7 @@ import { IMAGE_MODELS, READER_MODELS, geminiGenerate } from "@/lib/ai/gemini";
 import { browseProfiles, browseTests } from "../catalog/browse-catalog";
 import { isPackage } from "../matching/is-package-name";
 import { listActiveAliases } from "@/lib/database/aliases";
+import { dropNotAMatch } from "./not-a-match";
 
 /** Other names listed per test in the readers' catalog — enough for the common ones, without bloating the prompt. */
 const MAX_LISTED_ALIASES = 4;
@@ -175,8 +176,11 @@ export async function aiSearchCatalog(
     { hedgeAfterMs: HEDGE_AFTER_MS }
   );
   if (reply === null) return null;
-  return replyLines(reply)
-    .filter((line) => !line.startsWith(NOT_LISTED))
+  // Items the lab keeps apart from what the search names (not-a-match.ts) are dropped.
+  return dropNotAMatch(
+    query,
+    replyLines(reply).filter((line) => !line.startsWith(NOT_LISTED))
+  )
     .slice(0, MAX_SEARCH_PICKS)
     .join("\n");
 }
