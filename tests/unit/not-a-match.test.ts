@@ -8,6 +8,12 @@ test("a search for vitamin B9, however it's typed, never gets Folate from the AI
   }
 });
 
+test("Folate is dropped however the AI writes it: code, code with name, or name", () => {
+  assert.deepEqual(dropNotAMatch("viatmin b9", ["FOLI | Folate", "foli", "Folate", "Folate (serum)", "VITB9 | Vitamin B9/Folic Acid"]), [
+    "VITB9 | Vitamin B9/Folic Acid",
+  ]);
+});
+
 test("other searches keep Folate", () => {
   assert.deepEqual(dropNotAMatch("folate", ["FOLI"]), ["FOLI"]);
   assert.deepEqual(dropNotAMatch("anemia", ["FOLI", "VITB"]), ["FOLI", "VITB"]);
