@@ -254,19 +254,19 @@ export function WorkspaceClient({
 
   return (
     <div className="flex h-full flex-col">
-      <div ref={columnsRef} className="flex min-h-0 flex-1 items-stretch overflow-hidden">
+      <div ref={columnsRef} className="flex min-h-0 flex-1 items-stretch overflow-hidden md:gap-1 md:p-4">
         <section
           aria-label="Find tests"
           style={{ width: `${leftPercent}%` }}
           className={cn(
-            "flex h-full flex-none flex-col overflow-hidden max-md:w-full! md:min-w-[380px]",
+            "flex h-full flex-none flex-col overflow-hidden max-md:w-full! md:min-w-[380px] md:rounded-[20px] md:border md:border-border md:bg-card md:shadow-card",
             mobileView === "quote" && "max-md:hidden"
           )}
         >
           {/* Static: mode tabs, filters and the search/paste box never scroll —
               only the results below them do. */}
           <div
-            className="flex shrink-0 flex-col gap-3 border-b border-border px-4 pt-4 pb-3.5 md:gap-4 md:px-7 md:pt-[22px] md:pb-[18px]"
+            className="flex shrink-0 flex-col gap-3 border-b border-border px-4 pt-4 pb-3.5 md:gap-4 md:px-6 md:pt-5 md:pb-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <WorkspaceModeTabs tab={tab} onChange={setTab} />
@@ -394,14 +394,14 @@ export function WorkspaceClient({
             startResize();
           }}
           onDoubleClick={resetSplit}
-          className="group relative w-0 shrink-0 cursor-col-resize touch-none max-md:hidden"
+          className="group relative w-3 shrink-0 cursor-col-resize touch-none max-md:hidden"
         >
           <div
             className={cn(
-              "absolute inset-y-0 -left-1 w-2.5",
-              "after:absolute after:inset-y-0 after:left-1/2 after:w-px after:-translate-x-1/2 after:bg-border after:transition-colors",
-              "group-hover:after:bg-primary/50",
-              resizing && "after:bg-primary"
+              "absolute inset-y-0 left-0 w-3",
+              "after:absolute after:top-1/2 after:left-1/2 after:h-10 after:w-1 after:-translate-x-1/2 after:-translate-y-1/2 after:rounded-full after:bg-border after:transition-[background,height] after:duration-200",
+              "group-hover:after:h-16 group-hover:after:bg-primary/50",
+              resizing && "after:h-16 after:bg-primary"
             )}
           />
         </div>
@@ -409,7 +409,7 @@ export function WorkspaceClient({
         <aside
           aria-label="Quotation"
           className={cn(
-            "h-full flex-1 overflow-hidden bg-card transition-colors duration-300 md:min-w-[340px]",
+            "h-full flex-1 overflow-hidden bg-card transition-colors duration-300 md:min-w-[340px] md:rounded-[20px] md:border md:border-border md:shadow-card",
             mobileView === "search" && "max-md:hidden"
           )}
         >

@@ -1,7 +1,7 @@
 import "server-only";
 import { normalizeQuery } from "@/lib/search/matching/normalize-query";
 import { formatCurrency } from "@/lib/utils/format-currency";
-import { formatTat } from "@/lib/utils/format-tat";
+import { formatTat, hasTat } from "@/lib/utils/format-tat";
 import { sumMoney } from "@/lib/pricing/money";
 import { listActiveTests } from "@/lib/database/tests";
 import { listActiveAliases } from "@/lib/database/aliases";
@@ -9,7 +9,7 @@ import { buildSearchCandidates } from "@/lib/search/matching/build-search-candid
 import { rankResults } from "@/lib/search/matching/rank-results";
 import { queryVariants } from "@/lib/search/matching/query-variants";
 import { correctSpelling } from "./spell-correct";
-import { resolveNamedItems, testNameIn } from "./test-question";
+import { resolveNamedItems, testNameIn, UNKNOWN_TAT_REPLY, UNKNOWN_TAT_TEXT } from "./test-question";
 import { findPriced, suggestionKey, toSuggestion, type PricedCatalog, type PricedItem } from "./priced-catalog";
 import { customerName } from "./customer-labels";
 import type { AiAnswer, AiSuggestion, FastingInfo } from "@/types/ai-assistant";
@@ -162,8 +162,9 @@ const notFoundLine = (names: string[]) =>
 const allOf = (count: number) => (count === 2 ? "both" : `all ${count}`);
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+// An unknown report time (none set yet) is left out: just the price.
 const priceTat = (item: { price: PricedItem["price"]; tatText: string }) =>
-  `${formatCurrency(item.price)}, report in ${formatTat(item.tatText)}`;
+  `${formatCurrency(item.price)}${hasTat(item.tatText) ? `, report in ${formatTat(item.tatText)}` : ""}`;
 
 /**
  * "Give me a profile with CBC, TSH, Vit D and HbA1c": every priced profile
@@ -396,8 +397,14 @@ export function perTestFasting(items: AiSuggestion[], notFound: string[]): { ans
 
 /** "TAT for CBC, TSH and Vit D?" — each test's own report time, from our records. */
 export function perTestTat(items: AiSuggestion[], notFound: string[]): { answer: AiAnswer; reply: string } {
-  const lines = items.map((item) => `${customerName(item)} – report ready in ${formatTat(item.tatText)}`);
-  const text = [...items.map((item) => `${item.name}: ${formatTat(item.tatText)}`), notFoundLine(notFound)]
+  const lines = items.map(
+    (item) =>
+      `${customerName(item)} – ${hasTat(item.tatText) ? `report ready in ${formatTat(item.tatText)}` : UNKNOWN_TAT_REPLY}`
+  );
+  const text = [
+    ...items.map((item) => `${item.name}: ${hasTat(item.tatText) ? formatTat(item.tatText) : UNKNOWN_TAT_TEXT}`),
+    notFoundLine(notFound),
+  ]
     .filter(Boolean)
     .join("\n");
   const reply = [

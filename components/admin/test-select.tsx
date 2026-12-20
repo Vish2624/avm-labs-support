@@ -1,6 +1,7 @@
 "use client";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { adminSelectClass } from "@/components/admin/admin-ui";
 import type { Test } from "@/types/test";
 
 // Single-test picker, used wherever an admin form needs to link one test
@@ -17,7 +18,7 @@ export function TestSelect({
 }) {
   return (
     <Select value={value} onValueChange={(next) => next && onChange(next)}>
-      <SelectTrigger className="w-full">
+      <SelectTrigger className={`w-full ${adminSelectClass}`}>
         <SelectValue placeholder="Select a test">
           {(selectedId: string | null) => {
             const selected = tests.find((test) => test.id === selectedId);
@@ -28,7 +29,7 @@ export function TestSelect({
       <SelectContent>
         {tests.map((test) => (
           <SelectItem key={test.id} value={test.id}>
-            {test.code} — {test.officialName}
+            <span className="font-mono text-[11.5px] font-semibold text-primary">{test.code}</span> — {test.officialName}
           </SelectItem>
         ))}
       </SelectContent>

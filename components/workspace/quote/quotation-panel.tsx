@@ -1,25 +1,61 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Trash2Icon, XIcon } from "lucide-react";
+import { CopyIcon, ReceiptTextIcon, Trash2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/utils/format-currency";
-import { formatTat } from "@/lib/utils/format-tat";
+import { sumMoney } from "@/lib/pricing/money";
 import { AVAILABILITY_LABELS } from "@/lib/constants/availability";
-import { SERVICE_TYPE_LABELS } from "@/lib/constants/service-types";
+import type { ServiceType } from "@/lib/constants/service-types";
 import { lineItemKey, type Quotation, type QuotationLineItem } from "@/types/quotation";
 import { hasKsaVat, type ReplyStyle } from "@/lib/whatsapp/generate-response";
 import { WHATSAPP_TEMPLATES } from "@/lib/whatsapp/templates";
 import { isPackage } from "@/lib/search/matching/is-package-name";
 
+// The quote shows no report times: the section a line sits in already says
+// whether it's in-house or outsourced.
 function lineMeta(item: QuotationLineItem): string {
   const availability = item.availability === "available" ? "" : ` · ${AVAILABILITY_LABELS[item.availability]}`;
   if (item.kind === "package") {
-    return `${item.tests.length} test${item.tests.length === 1 ? "" : "s"} · ready in ${formatTat(item.tatText)}${availability}`;
+    return `${item.tests.length} test${item.tests.length === 1 ? "" : "s"}${availability}`;
   }
-  return `${item.code} · ${SERVICE_TYPE_LABELS[item.serviceType]} · ready in ${formatTat(item.tatText)}${availability}`;
+  return `${item.code}${availability}`;
 }
+
+/**
+ * The quote's two sections, in order: in-house tests (IST), then outsourced
+ * ones (OST, the website's CRL tests and special profiles). Each has its own
+ * subtotal; the total is both together.
+ */
+const SECTIONS: {
+  type: ServiceType;
+  label: string;
+  title: string;
+  chip: string;
+  header: string;
+  fill: string;
+  text: string;
+}[] = [
+  {
+    type: "in_house",
+    label: "IST",
+    title: "In-house tests",
+    chip: "bg-primary text-primary-foreground",
+    header: "bg-primary/[0.05]",
+    fill: "bg-primary",
+    text: "text-primary",
+  },
+  {
+    type: "outsource",
+    label: "OST",
+    title: "Outsourced tests",
+    chip: "bg-[oklch(0.55_0.2_25)] text-white dark:bg-[oklch(0.62_0.19_25)]",
+    header: "bg-[oklch(0.55_0.2_25/0.06)]",
+    fill: "bg-[oklch(0.55_0.2_25)] dark:bg-[oklch(0.68_0.18_25)]",
+    text: "text-[oklch(0.5_0.2_25)] dark:text-[oklch(0.74_0.16_25)]",
+  },
+];
 
 /**
  * Eases a displayed number towards `target` over ~0.55s, so the total
@@ -111,6 +147,13 @@ export function QuotationPanel({
 
   const flagged = quotation.lineItems.filter((item) => item.availability !== "available");
   const shownTotal = useCountUp(quotation.total.amount);
+  const currency = quotation.total.currency;
+  const sections = SECTIONS.map((section) => {
+    const items = quotation.lineItems.filter((item) => item.serviceType === section.type);
+    return { ...section, items, subtotal: sumMoney(items.map((item) => item.price), currency) };
+  }).filter((section) => section.items.length > 0);
+  // The IST / OST split only says something when the quote has both.
+  const split = sections.length > 1;
 
   async function handleCopy() {
     try {
@@ -124,18 +167,23 @@ export function QuotationPanel({
   }
 
   const header = (
-    <div className="flex items-start justify-between gap-3 px-7 pt-6 pb-3.5">
-      <div>
-        <h1 className="text-[19px] font-semibold tracking-[-0.01em]">Quotation</h1>
-        <p className="mt-1 text-[13.5px] text-muted-foreground">
+    <div className="flex items-start justify-between gap-3 px-7 pt-6 pb-4">
+      <div className="flex items-center gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+          <ReceiptTextIcon className="size-5" />
+        </span>
+        <div>
+        <h1 className="text-xl font-bold tracking-tight">Quotation</h1>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">
           {count > 0 ? `${count} item${count === 1 ? "" : "s"}${locationLabel ? ` · ${locationLabel}` : ""}` : locationLabel}
         </p>
+        </div>
       </div>
       {count > 0 ? (
         <button
           type="button"
           onClick={clearWithExit}
-          className="flex h-10 shrink-0 items-center gap-2 rounded-[10px] border border-destructive/30 bg-destructive/[0.06] px-4 text-sm font-medium text-destructive transition-colors hover:border-destructive/50 hover:bg-destructive/15 active:scale-[0.97] avm-check"
+          className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-[13px] font-semibold text-muted-foreground shadow-card transition-colors hover:border-destructive/40 hover:bg-destructive/[0.06] hover:text-destructive active:scale-[0.97] avm-check"
         >
           <Trash2Icon className="size-4" />
           Clear all
@@ -149,10 +197,10 @@ export function QuotationPanel({
       <div className="flex h-full flex-col">
         {header}
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-10 py-6 text-center avm-fade-up">
-          <div className="grid size-[52px] place-items-center rounded-[14px] border-[1.5px] border-dashed border-input">
-            <span className="size-3.5 rounded bg-primary/15" />
+          <div className="grid size-14 place-items-center rounded-2xl bg-primary/[0.08] text-primary ring-8 ring-primary/[0.03]">
+            <ReceiptTextIcon className="size-6" />
           </div>
-          <p className="mt-2 text-base font-medium">Nothing added yet</p>
+          <p className="mt-3 text-[15px] font-semibold">Nothing added yet</p>
           <p className="max-w-[320px] text-[13.5px] leading-relaxed text-pretty text-muted-foreground">
             Search or paste the customer&apos;s message, then add tests. Price and the reply update as
             you go.
@@ -166,40 +214,79 @@ export function QuotationPanel({
     <div className="flex h-full flex-col">
       {header}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <div className="px-7">
-          {quotation.lineItems.map((item) => (
-            <div
-              key={lineItemKey(item)}
-              className={cn(
-                "flex items-center gap-2.5 border-b border-border py-3",
-                leaving.has(lineItemKey(item)) ? "pointer-events-none avm-item-out" : "avm-item-in"
-              )}
-              style={{ animationDelay: leaving.has(lineItemKey(item)) ? "0ms" : undefined }}
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="truncate text-sm font-medium">{item.name}</span>
-                  {item.kind === "package" ? (
-                    <span className="shrink-0 rounded-[5px] bg-primary/10 px-1.5 py-px text-[10.5px] font-semibold text-primary">
-                      {isPackage(item) ? "PACKAGE" : "PROFILE"}
-                    </span>
-                  ) : null}
-                </div>
-                <div className="mt-0.5 truncate text-xs text-muted-foreground">{lineMeta(item)}</div>
-              </div>
-              <span className="shrink-0 text-sm font-medium whitespace-nowrap tabular-nums">
-                {formatCurrency(item.price)}
-              </span>
-              <button
-                type="button"
-                aria-label={`Remove ${item.name}`}
-                onClick={() => removeWithExit(item)}
-                className="grid size-7 shrink-0 place-items-center rounded-lg text-muted-foreground transition-[background,color,transform,translate,scale,rotate] duration-200 hover:rotate-90 hover:bg-destructive/10 hover:text-destructive"
+        <div className="flex flex-col gap-3 px-7 pt-1">
+          {sections.map((section) => {
+            let index = 0;
+            return (
+              <section
+                key={section.type}
+                aria-label={`${section.label} — ${section.title}`}
+                className="overflow-hidden rounded-[14px] border border-border bg-card shadow-[0_1px_2px_oklch(0.2_0.02_258/0.06)] avm-fade-up"
               >
-                <XIcon className="size-4" />
-              </button>
-            </div>
-          ))}
+                <header
+                  className={cn(
+                    "flex items-center justify-between gap-3 border-b border-border px-3.5 py-2",
+                    section.header
+                  )}
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className={cn("rounded-[6px] px-1.5 py-0.5 text-[10.5px] font-bold tracking-[0.06em]", section.chip)}>
+                      {section.label}
+                    </span>
+                    <span className="truncate text-[12.5px] font-semibold">{section.title}</span>
+                    <span className="shrink-0 rounded-full bg-foreground/[0.06] px-1.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+                      {section.items.length}
+                    </span>
+                  </div>
+                  <span className={cn("shrink-0 text-[13px] font-semibold tabular-nums", section.text)}>
+                    {formatCurrency(section.subtotal)}
+                  </span>
+                </header>
+                <ol>
+                  {section.items.map((item) => {
+                    index += 1;
+                    const key = lineItemKey(item);
+                    return (
+                      <li
+                        key={key}
+                        className={cn(
+                          "group flex items-center gap-3 border-b border-border/70 px-3.5 py-2.5 transition-colors last:border-b-0 hover:bg-muted/40",
+                          leaving.has(key) ? "pointer-events-none avm-item-out" : "avm-item-in"
+                        )}
+                        style={{ animationDelay: leaving.has(key) ? "0ms" : undefined }}
+                      >
+                        <span className="w-4 shrink-0 text-right text-[11.5px] font-medium text-muted-foreground/70 tabular-nums">
+                          {index}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-[13.5px] font-medium">{item.name}</span>
+                            {item.kind === "package" ? (
+                              <span className="shrink-0 rounded-[5px] bg-primary/10 px-1.5 py-px text-[10px] font-semibold tracking-wide text-primary">
+                                {isPackage(item) ? "PACKAGE" : "PROFILE"}
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">{lineMeta(item)}</div>
+                        </div>
+                        <span className="shrink-0 text-[13.5px] font-semibold whitespace-nowrap tabular-nums">
+                          {formatCurrency(item.price)}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${item.name}`}
+                          onClick={() => removeWithExit(item)}
+                          className="-mr-1 grid size-7 shrink-0 place-items-center rounded-lg text-muted-foreground/60 transition-[background,color,transform,translate,scale,rotate] duration-200 group-hover:text-muted-foreground hover:rotate-90 hover:bg-destructive/10 hover:text-destructive focus-visible:text-destructive"
+                        >
+                          <XIcon className="size-4" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            );
+          })}
         </div>
 
         {flagged.length > 0 ? (
@@ -209,15 +296,46 @@ export function QuotationPanel({
           </p>
         ) : null}
 
-        <div className="mx-7 mt-3.5 flex flex-col gap-2.5 rounded-[14px] bg-muted/70 px-4 py-3.5">
-          <div className="flex items-center justify-between gap-2.5">
-            <span className="text-[13.5px] font-medium">Total</span>
-            <div className="flex items-baseline gap-2 tabular-nums">
-              <span className="text-[21px] font-semibold tracking-[-0.01em]">
-                {formatCurrency({ amount: shownTotal, currency: quotation.total.currency })}
-              </span>
+        <div className="mx-7 mt-3.5 flex flex-col gap-3 rounded-[16px] border border-primary/15 bg-gradient-to-br from-primary/[0.08] via-primary/[0.03] to-transparent px-4 py-3.5">
+          <div className="flex items-end justify-between gap-2.5">
+            <div>
+              <p className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">Total amount</p>
+              <p className="mt-0.5 text-[12px] text-muted-foreground">
+                {count} item{count === 1 ? "" : "s"}
+                {split ? " · IST + OST" : ""}
+              </p>
             </div>
+            <span className="text-[26px] leading-none font-semibold tracking-[-0.02em] tabular-nums">
+              {formatCurrency({ amount: shownTotal, currency: quotation.total.currency })}
+            </span>
           </div>
+          {split ? (
+            <>
+              {/* How the total splits between in-house and outsourced. */}
+              <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+                {sections.map((section) => (
+                  <span
+                    key={section.type}
+                    className={cn("h-full rounded-full transition-[width] duration-500", section.fill)}
+                    style={{
+                      width: `${quotation.total.amount > 0 ? (section.subtotal.amount / quotation.total.amount) * 100 : 50}%`,
+                    }}
+                  />
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {sections.map((section) => (
+                  <div key={section.type} className="rounded-[11px] bg-card/80 px-3 py-2 ring-1 ring-border/70">
+                    <p className="flex items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground">
+                      <span aria-hidden className={cn("size-2 rounded-full", section.fill)} />
+                      {section.label} amount
+                    </p>
+                    <p className="mt-0.5 text-[15px] font-semibold tabular-nums">{formatCurrency(section.subtotal)}</p>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : null}
           {hasKsaVat(quotation.total.currency) ? (
             <p className="text-[12px] leading-snug text-muted-foreground">
               {WHATSAPP_TEMPLATES.ksaVat.join(" ")}
@@ -233,8 +351,10 @@ export function QuotationPanel({
         <div className="flex flex-col gap-2.5 px-7 pt-5 pb-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-              <h2 className="text-sm font-semibold whitespace-nowrap">{woe ? "For the team" : "Reply to send"}</h2>
-              <div role="radiogroup" aria-label="Reply style" className="flex rounded-[9px] bg-muted p-0.5">
+              <h2 className="text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase">
+                {woe ? "For the team" : "Reply to send"}
+              </h2>
+              <div role="radiogroup" aria-label="Reply style" className="flex rounded-full bg-muted p-1">
                 {(
                   [
                     { value: "detailed", label: "Detailed", hint: "Every test with its own price" },
@@ -252,9 +372,9 @@ export function QuotationPanel({
                     title={hint}
                     onClick={() => setReplyStyle(value)}
                     className={cn(
-                      "h-7 rounded-[7px] px-2.5 text-[12px] font-medium transition-colors duration-150",
+                      "h-7 rounded-full px-3 text-[12px] font-semibold transition-colors duration-150",
                       style === value
-                        ? "bg-card text-foreground shadow-sm"
+                        ? "bg-card text-primary shadow-card ring-1 ring-border"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -268,7 +388,7 @@ export function QuotationPanel({
               onChange={(event) => onCustomerNameChange(event.target.value)}
               placeholder="Customer name (optional)"
               aria-label="Customer name"
-              className="h-8 w-[190px] max-w-full min-w-0 rounded-[9px] border border-input bg-card px-2.5 text-[12.5px] outline-none transition-[border-color,box-shadow] duration-200 focus:border-primary focus:ring-[3px] focus:ring-primary/15"
+              className="h-9 w-[200px] max-w-full min-w-0 rounded-xl border border-input bg-card px-3 text-[12.5px] shadow-card outline-none transition-[border-color,box-shadow] duration-200 focus:border-primary focus:ring-4 focus:ring-primary/12"
             />
           </div>
           {woe ? (
@@ -291,7 +411,7 @@ export function QuotationPanel({
               ))}
             </ol>
           ) : (
-            <div className="rounded-[4px_16px_16px_16px] bg-bubble px-4 py-3.5 transition-colors duration-300 dark:ring-1 dark:ring-success/20 text-[13.5px] leading-relaxed whitespace-pre-wrap text-bubble-foreground">
+            <div className="rounded-[4px_18px_18px_18px] bg-bubble px-4 py-3.5 text-[13.5px] leading-relaxed whitespace-pre-wrap text-bubble-foreground shadow-card ring-1 ring-success/15 transition-colors duration-300">
               {whatsappMessage}
             </div>
           )}
@@ -302,7 +422,7 @@ export function QuotationPanel({
           type="button"
           onClick={handleCopy}
           className={cn(
-            "h-12 w-full rounded-[13px] text-[14.5px] font-medium text-white transition-[background,transform,translate,scale,rotate,box-shadow] duration-250 hover:-translate-y-px hover:shadow-[0_10px_24px_-12px_var(--primary)] active:scale-[0.985]",
+            "h-12 w-full rounded-xl text-[14.5px] font-semibold text-white transition-[background,transform,translate,scale,rotate,box-shadow] duration-250 hover:-translate-y-px hover:shadow-[0_12px_28px_-12px_var(--primary)] active:scale-[0.985]",
             copied ? "bg-success" : "bg-primary"
           )}
         >
@@ -310,10 +430,11 @@ export function QuotationPanel({
             <span key="copied" className="inline-flex items-center gap-2 avm-check">
               {woe ? "✓ Copied — for the team only" : "✓ Copied — paste it into WhatsApp"}
             </span>
-          ) : woe ? (
-            "Copy WOE"
           ) : (
-            "Copy reply"
+            <span className="inline-flex items-center gap-2">
+              <CopyIcon className="size-4" />
+              {woe ? "Copy WOE" : "Copy reply"}
+            </span>
           )}
         </button>
       </div>

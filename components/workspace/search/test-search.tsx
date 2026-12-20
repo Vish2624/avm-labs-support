@@ -38,8 +38,8 @@ export function TestSearch({
   onPasteImage?: (image: File) => void;
 }) {
   return (
-    <div className="relative">
-      <SearchIcon className="pointer-events-none absolute top-1/2 left-4 size-[17px] -translate-y-1/2 text-muted-foreground" />
+    <div className="group/search relative">
+      <SearchIcon className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-muted-foreground transition-colors duration-200 group-focus-within/search:text-primary" />
       <input
         ref={inputRef}
         type="text"
@@ -67,18 +67,25 @@ export function TestSearch({
         placeholder="Search a test or package, e.g. TSH, vitamin D, lipid profile"
         aria-label="Search tests"
         autoFocus
-        className="h-[52px] w-full rounded-[14px] border border-input bg-card pr-12 pl-[46px] text-[15px] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-muted-foreground/80 focus:border-primary focus:ring-4 focus:ring-primary/15"
+        className="h-12 w-full rounded-2xl border border-input bg-card pr-12 pl-12 text-[15px] font-medium shadow-card outline-none transition-[border-color,box-shadow] duration-200 placeholder:font-normal placeholder:text-muted-foreground/75 hover:border-primary/30 focus:border-primary focus:ring-4 focus:ring-primary/12 md:pr-14"
       />
       {value ? (
         <button
           type="button"
           aria-label="Clear search"
           onClick={() => onChange("")}
-          className="absolute top-1/2 right-2.5 grid size-[30px] -translate-y-1/2 place-items-center rounded-[9px] text-muted-foreground transition-colors hover:bg-muted avm-check"
+          className="absolute top-1/2 right-2.5 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground avm-check"
         >
           <XIcon className="size-4" />
         </button>
-      ) : null}
+      ) : (
+        <kbd
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 right-3.5 grid h-6 min-w-6 -translate-y-1/2 place-items-center rounded-md border border-border bg-muted px-1.5 font-mono text-[11px] font-semibold text-muted-foreground max-md:hidden"
+        >
+          /
+        </kbd>
+      )}
     </div>
   );
 }

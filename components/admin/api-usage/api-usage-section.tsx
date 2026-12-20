@@ -11,6 +11,8 @@ import {
 import { ApiKeysPanel, type KeyRow } from "@/components/admin/api-usage/api-keys-panel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { BarChart3Icon, CalendarDaysIcon, LayersIcon, PowerOffIcon } from "lucide-react";
+import { AdminCard, AdminEmpty, adminCardClass, adminTableStyles } from "@/components/admin/admin-ui";
 import type { ApiCall } from "@/types/api-key";
 
 const DAY = 86_400_000;
@@ -31,11 +33,18 @@ const percent = (rate: number | null) => (rate === null ? "—" : `${Math.round(
 
 function StatTile({ label, value, note, tone }: { label: string; value: string; note: string; tone?: "red" | "amber" }) {
   return (
-    <div className="flex flex-col gap-1 rounded-xl border border-border bg-card px-4 py-3.5">
-      <span className="text-[12.5px] text-muted-foreground">{label}</span>
+    <div
+      className={cn(
+        adminCardClass,
+        "flex flex-col gap-1 p-5",
+        tone === "red" && "border-destructive/30 bg-destructive/[0.03]",
+        tone === "amber" && "border-warning/50 bg-warning/[0.05]"
+      )}
+    >
+      <span className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
       <span
         className={cn(
-          "text-2xl font-semibold tabular-nums",
+          "mt-1 text-[28px] leading-tight font-bold tracking-tight tabular-nums",
           tone === "red" && "text-destructive",
           tone === "amber" && "text-warning-foreground"
         )}
@@ -77,11 +86,16 @@ export async function ApiUsageSection() {
   })} Dubai time, in ${Math.floor(hoursLeft)} h ${Math.round((hoursLeft % 1) * 60)} min.`;
 
   const header = (
-    <div>
-      <h2 className="text-base font-semibold">API usage</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Which feature uses each Gemini key and how many requests they&apos;ve made today. {resetText}
-      </p>
+    <div className="flex items-start gap-3">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/8 text-primary">
+        <BarChart3Icon className="size-5" aria-hidden />
+      </span>
+      <div className="min-w-0">
+        <h2 className="text-lg font-bold tracking-tight">API usage</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+          Which feature uses each Gemini key and how many requests they&apos;ve made today. {resetText}
+        </p>
+      </div>
     </div>
   );
 
@@ -91,14 +105,19 @@ export async function ApiUsageSection() {
     return (
       <section className="flex flex-col gap-4">
         {header}
-        <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/40 px-4 py-4 text-sm">
-          <p className="font-semibold">Request counting is switched off</p>
-          <p className="text-muted-foreground">
-            Everything works — AI features use the keys set in Vercel (see Gemini keys above). To see requests per key, daily
-            limits and to add or pause keys here, open Supabase → SQL Editor, paste the contents of{" "}
-            <code className="rounded bg-muted px-1 font-mono text-[12.5px]">supabase/migrations/20260930120000_api_keys.sql</code>{" "}
-            and click Run, then press Refresh.
-          </p>
+        <div className={cn(adminCardClass, "flex items-start gap-4 p-5 text-sm md:p-6")}>
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
+            <PowerOffIcon className="size-5" aria-hidden />
+          </span>
+          <div className="flex flex-col gap-1.5">
+            <p className="text-[15px] font-semibold">Request counting is switched off</p>
+            <p className="leading-relaxed text-muted-foreground">
+              Everything works — AI features use the keys set in Vercel (see Gemini keys above). To see requests per key, daily
+              limits and to add or pause keys here, open Supabase → SQL Editor, paste the contents of{" "}
+              <code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11.5px]">supabase/migrations/20260930120000_api_keys.sql</code>{" "}
+              and click Run, then press Refresh.
+            </p>
+          </div>
         </div>
       </section>
     );
@@ -140,7 +159,7 @@ export async function ApiUsageSection() {
     <section className="flex flex-col gap-6">
       {header}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile
           label="Requests today"
           value={all.used.toLocaleString()}
@@ -167,14 +186,11 @@ export async function ApiUsageSection() {
 
       <ApiKeysPanel rows={rows} />
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-[13px] font-semibold tracking-[0.05em] text-muted-foreground uppercase">By feature · today</h2>
+      <AdminCard icon={LayersIcon} title="By feature · today" bodyClassName={cn("p-0 md:p-0", adminTableStyles)}>
         {byFeature.length === 0 ? (
-          <p className="rounded-xl border border-border px-4 py-6 text-center text-sm text-muted-foreground">
-            No requests yet today.
-          </p>
+          <AdminEmpty icon={LayersIcon} title="No requests yet today." />
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border">
+          <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -189,7 +205,7 @@ export async function ApiUsageSection() {
               <TableBody>
                 {byFeature.map(({ feature, stats, keyNames }) => (
                   <TableRow key={feature}>
-                    <TableCell className="font-medium">{FEATURE_LABELS[feature] ?? feature}</TableCell>
+                    <TableCell className="font-semibold">{FEATURE_LABELS[feature] ?? feature}</TableCell>
                     <TableCell className="text-right tabular-nums">{stats.used.toLocaleString()}</TableCell>
                     <TableCell className="text-right tabular-nums">{percent(successRate(stats))}</TableCell>
                     <TableCell className="text-right tabular-nums">{seconds(stats.p50)}</TableCell>
@@ -201,54 +217,57 @@ export async function ApiUsageSection() {
             </Table>
           </div>
         )}
-      </section>
+      </AdminCard>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-[13px] font-semibold tracking-[0.05em] text-muted-foreground uppercase">
-          Requests per key · last {WEEK_DAYS} days
-        </h2>
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Key</TableHead>
-                {days.map((day, i) => (
-                  <TableHead key={day} className="text-right whitespace-nowrap">
-                    {i === days.length - 1 ? "Today" : dayLabel(day)}
-                  </TableHead>
+        <AdminCard
+          icon={CalendarDaysIcon}
+          title={`Requests per key · last ${WEEK_DAYS} days`}
+          bodyClassName={cn("p-0 md:p-0", adminTableStyles)}
+        >
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Key</TableHead>
+                  {days.map((day, i) => (
+                    <TableHead key={day} className="text-right whitespace-nowrap">
+                      {i === days.length - 1 ? "Today" : dayLabel(day)}
+                    </TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {week.map(({ key, counts }) => (
+                  <TableRow key={key.id}>
+                    <TableCell className="font-medium whitespace-nowrap">{key.label}</TableCell>
+                    {counts.map((count, i) => (
+                      <TableCell
+                        key={days[i]}
+                        className={cn(
+                          "text-right tabular-nums",
+                          count === 0 && "text-muted-foreground/60",
+                          key.dailyLimit && count >= key.dailyLimit && "font-semibold text-destructive"
+                        )}
+                      >
+                        {count.toLocaleString()}
+                      </TableCell>
+                    ))}
+                  </TableRow>
                 ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {week.map(({ key, counts }) => (
-                <TableRow key={key.id}>
-                  <TableCell className="font-medium whitespace-nowrap">{key.label}</TableCell>
-                  {counts.map((count, i) => (
-                    <TableCell
-                      key={days[i]}
-                      className={cn(
-                        "text-right tabular-nums",
-                        count === 0 && "text-muted-foreground/60",
-                        key.dailyLimit && count >= key.dailyLimit && "font-semibold text-destructive"
-                      )}
-                    >
-                      {count.toLocaleString()}
+                <TableRow className="bg-muted/40">
+                  <TableCell className="font-semibold">Total</TableCell>
+                  {dayTotals.map((total, i) => (
+                    <TableCell key={days[i]} className="text-right font-semibold tabular-nums">
+                      {total.toLocaleString()}
                     </TableCell>
                   ))}
                 </TableRow>
-              ))}
-              <TableRow>
-                <TableCell className="font-semibold">Total</TableCell>
-                {dayTotals.map((total, i) => (
-                  <TableCell key={days[i]} className="text-right font-semibold tabular-nums">
-                    {total.toLocaleString()}
-                  </TableCell>
-                ))}
-              </TableRow>
-            </TableBody>
-          </Table>
-        </div>
-        <p className="text-xs text-muted-foreground">
+              </TableBody>
+            </Table>
+          </div>
+        </AdminCard>
+        <p className="px-1 text-xs leading-relaxed text-muted-foreground">
           Days run midnight to midnight US Pacific, like Google&apos;s limits. Google doesn&apos;t tell apps how much of a free
           key is left, so &ldquo;left&rdquo; is the daily limit you set minus the requests counted here — check a key&apos;s
           real limit at aistudio.google.com → Usage.

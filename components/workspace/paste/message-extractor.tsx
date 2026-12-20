@@ -2,15 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { SparklesIcon } from "lucide-react";
+import { CircleAlertIcon, ClipboardPasteIcon, PlusIcon, SearchXIcon, SparklesIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { TestResultCard } from "../search/test-result-card";
 import { useTestsInQuotedProfiles } from "../quote/quote-provider";
 import { PackageResultRow } from "../search/package-result-row";
 import { CalculatedResultCard, calculatedIsOrderable } from "../search/calculated-result-card";
 import type { MessageAiState } from "../search/use-semantic-search";
 import type { ProfileSearchResult } from "@/types/profile";
-import { resultsTitleClassName } from "../search/search-results";
 import { AVAILABILITY_LABELS } from "@/lib/constants/availability";
 import { isPackage } from "@/lib/search/matching/is-package-name";
 import type { ServiceTypeFilter } from "@/lib/constants/service-types";
@@ -178,6 +178,28 @@ export function useMessageExtraction(text: string, locationId: string, serviceTy
   return { ...previous, loading: result?.key !== key };
 }
 
+/** Eyebrow header for one group of read results, with a small status dot and count. */
+function SectionLabel({ label, count, tone }: { label: string; count: number; tone: "primary" | "muted" }) {
+  return (
+    <div className="flex items-center gap-2 px-2 pt-1 pb-1.5">
+      <span
+        aria-hidden
+        className={cn("size-1.5 rounded-full", tone === "primary" ? "bg-primary" : "bg-muted-foreground/50")}
+      />
+      <span className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
+      <span
+        className={cn(
+          "rounded-full px-1.5 py-px text-[10.5px] font-semibold tabular-nums",
+          tone === "primary" ? "bg-primary/8 text-primary" : "bg-muted text-muted-foreground"
+        )}
+      >
+        {count}
+      </span>
+      <span aria-hidden className="h-px flex-1 bg-border" />
+    </div>
+  );
+}
+
 /**
  * What the agent needs to tell the customer can't be quoted, grouped by
  * why: not a test we have at all, a real test not priced at this
@@ -217,21 +239,31 @@ function NotAvailableSummary({
   ].filter((group) => group.items.length > 0);
 
   return (
-    <div className="mx-2 mb-3 rounded-xl border border-destructive/25 bg-destructive/5 px-3.5 py-3">
-      <p className="text-[13px] font-semibold text-destructive">
-        {total} test{total === 1 ? "" : "s"} not available
-      </p>
-      <div className="mt-2 flex flex-col gap-2.5">
+    <div className="mb-3 overflow-hidden rounded-2xl border border-destructive/20 bg-card shadow-card avm-fade-up">
+      <div className="flex items-center gap-2.5 border-b border-destructive/15 bg-destructive/[0.06] px-4 py-2.5">
+        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-destructive/12 text-destructive">
+          <CircleAlertIcon className="size-4" />
+        </span>
+        <p className="text-[13.5px] font-semibold text-destructive">
+          {total} test{total === 1 ? "" : "s"} not available
+        </p>
+      </div>
+      <div className="flex flex-col gap-3.5 px-4 py-3.5">
         {groups.map((group) => (
           <div key={group.label}>
-            <p className="text-[12px] font-medium text-muted-foreground">
-              {group.label} ({group.items.length})
+            <p className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+              {group.label} <span className="tabular-nums">· {group.items.length}</span>
             </p>
-            <ol className="mt-1 list-decimal pl-5 text-[13px] leading-relaxed">
-              {group.items.map((item) => (
-                <li key={item.key}>
-                  {item.primary}
-                  {item.secondary ? <span className="text-muted-foreground"> · {item.secondary}</span> : null}
+            <ol className="mt-1.5 flex flex-col gap-1 text-[13px] leading-relaxed">
+              {group.items.map((item, index) => (
+                <li key={item.key} className="flex gap-2.5">
+                  <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md bg-destructive/8 text-[10.5px] font-semibold text-destructive tabular-nums">
+                    {index + 1}
+                  </span>
+                  <span className="min-w-0">
+                    {item.primary}
+                    {item.secondary ? <span className="text-muted-foreground"> · {item.secondary}</span> : null}
+                  </span>
                 </li>
               ))}
             </ol>
@@ -300,23 +332,30 @@ export function MessageExtractionResults({
 
   if (readingImage || (loading && requested === 0)) {
     return (
-      <div className="flex flex-col gap-2" aria-busy>
-        <p className="flex items-center gap-2 px-2 pt-1 pb-1 text-[13px] text-muted-foreground">
-          <SparklesIcon className="size-3.5 animate-pulse text-primary" />
-          {readingImage ? "Reading the image and finding its tests…" : "Finding the tests…"}
-        </p>
-        <Skeleton className="h-[62px] w-full rounded-xl" />
-        <Skeleton className="h-[62px] w-full rounded-xl" />
-        <Skeleton className="h-[62px] w-full rounded-xl" />
+      <div className="flex flex-col gap-2.5" aria-busy>
+        <div className="flex items-center gap-3 rounded-2xl border border-primary/15 bg-primary/[0.05] px-4 py-3 dark:bg-primary/[0.08]">
+          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-card text-primary shadow-card">
+            <SparklesIcon className="size-4 animate-pulse" />
+          </span>
+          <p className="text-[13.5px] font-medium text-foreground">
+            {readingImage ? "Reading the image and finding its tests…" : "Finding the tests…"}
+          </p>
+        </div>
+        <Skeleton className="h-[62px] w-full rounded-2xl" />
+        <Skeleton className="h-[62px] w-full rounded-2xl" />
+        <Skeleton className="h-[62px] w-full rounded-2xl" />
       </div>
     );
   }
 
   if (requested === 0) {
     return (
-      <div className="flex flex-col gap-1.5 px-4 py-14 text-center">
-        <p className="text-[15px] font-medium">{text.trim() ? "No tests recognised" : "Paste text or an image, then press Find tests"}</p>
-        <p className="text-[13px] text-muted-foreground">
+      <div className="flex flex-col items-center gap-2 px-4 py-14 text-center">
+        <span className="mb-1 grid size-12 place-items-center rounded-2xl bg-primary/8 text-primary">
+          {text.trim() ? <SearchXIcon className="size-5" /> : <ClipboardPasteIcon className="size-5" />}
+        </span>
+        <p className="text-[15px] font-semibold">{text.trim() ? "No tests recognised" : "Paste text or an image, then press Find tests"}</p>
+        <p className="max-w-sm text-[13px] text-muted-foreground">
           We match test names, codes and common nicknames like &ldquo;sugar test&rdquo;.
         </p>
       </div>
@@ -325,27 +364,33 @@ export function MessageExtractionResults({
 
   return (
     <div className="flex flex-col">
-      <div className="flex items-center justify-between gap-3 px-2 pt-1 pb-2">
-        <span className={resultsTitleClassName}>
-          {requested} requested · {available.length + availablePackages + aiFound + calculatedFound(calculated)} available
-          {notAvailableCount > 0 ? <span className="text-destructive"> · {notAvailableCount} not available</span> : null}
+      <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-border bg-muted/50 px-3.5 py-2.5">
+        <span className="flex flex-wrap items-center gap-1.5 text-[12.5px] font-medium text-muted-foreground">
+          <span className="rounded-full bg-card px-2.5 py-0.5 text-foreground tabular-nums ring-1 ring-border">
+            {requested} requested
+          </span>
+          <span className="rounded-full bg-success/12 px-2.5 py-0.5 text-success-foreground tabular-nums">
+            {available.length + availablePackages + aiFound + calculatedFound(calculated)} available
+          </span>
+          {notAvailableCount > 0 ? (
+            <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-destructive tabular-nums">
+              {notAvailableCount} not available
+            </span>
+          ) : null}
         </span>
         {newAvailable.length > 1 ? (
           <button
             type="button"
             onClick={() => onAddMany(newAvailable)}
-            className="h-7 shrink-0 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-[12.5px] font-semibold text-primary-foreground shadow-card transition-[translate,box-shadow] duration-200 hover:-translate-y-px hover:shadow-lift"
           >
+            <PlusIcon className="size-3.5" />
             Add all {newAvailable.length}
           </button>
         ) : null}
       </div>
       {/* Tests first, then profiles & packages, then what can't be quoted. */}
-      {detected.length > 0 ? (
-        <div className="px-2 pt-1 pb-1 text-[11px] font-semibold tracking-[0.05em] text-primary/80 uppercase">
-          Tests · {detected.length}
-        </div>
-      ) : null}
+      {detected.length > 0 ? <SectionLabel tone="primary" label="Tests" count={detected.length} /> : null}
       {[...available, ...unavailable].map((result) => (
         <TestResultCard
           key={result.testId}
@@ -357,10 +402,8 @@ export function MessageExtractionResults({
       ))}
       {/* Calculated parameters asked for: each adds the tests it's derived from. */}
       {calculated.length > 0 ? (
-        <div className="mt-3 flex flex-col gap-2">
-          <div className="px-2 text-[11px] font-semibold tracking-[0.05em] text-muted-foreground uppercase">
-            Calculated parameters · {calculated.length}
-          </div>
+        <div className="mt-4 flex flex-col gap-2">
+          <SectionLabel tone="muted" label="Calculated parameters" count={calculated.length} />
           {calculated.map((result) => (
             <CalculatedResultCard
               key={result.testId}
@@ -379,14 +422,12 @@ export function MessageExtractionResults({
         { label: "Packages", named: packageNames.filter(({ results }) => isPackage(results[0])) },
       ].map(({ label, named }) =>
         named.length > 0 ? (
-          <div key={label} className="mt-3 flex flex-col gap-2">
-            <div className="px-2 text-[11px] font-semibold tracking-[0.05em] text-primary/80 uppercase">
-              {label} · {named.length}
-            </div>
+          <div key={label} className="mt-4 flex flex-col gap-2">
+            <SectionLabel tone="primary" label={label} count={named.length} />
             {named.map(({ token, results }) => (
               <div key={token} className="flex flex-col gap-1.5">
-                <p className="px-1.5 text-[12px] text-muted-foreground">
-                  For &ldquo;<span className="font-medium text-foreground">{token}</span>&rdquo;
+                <p className="px-2 text-[12px] text-muted-foreground">
+                  For &ldquo;<span className="font-semibold text-foreground">{token}</span>&rdquo;
                   {results.length > 1 ? ` · ${results.length} match equally — choose one` : ""}
                 </p>
                 {results.map((result) => (
@@ -414,7 +455,7 @@ export function MessageExtractionResults({
           onRemovePackage={onRemovePackage}
         />
       ) : null}
-      <div className="mt-3">
+      <div className="mt-4">
         <NotAvailableSummary
           notFound={stillUnmatched}
           notOffered={notOffered}
@@ -447,9 +488,11 @@ function AiMessageMatches({
   onRemovePackage: (profileId: string) => void;
 }) {
   return (
-    <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-primary/15 bg-primary/[0.025] p-2 dark:bg-primary/[0.05]">
-      <div className="flex items-center gap-2 px-1.5 pt-1 text-[11px] font-semibold tracking-[0.05em] text-primary/80 uppercase">
-        <SparklesIcon className={ai.loading ? "size-3.5 animate-pulse" : "size-3.5"} />
+    <div className="mt-4 flex flex-col gap-2 rounded-2xl border border-primary/15 bg-primary/[0.04] p-2.5 dark:bg-primary/[0.07]">
+      <div className="flex items-center gap-2 px-1.5 pt-0.5 pb-0.5 text-[11px] font-semibold tracking-[0.08em] text-primary uppercase">
+        <span className="grid size-6 place-items-center rounded-lg bg-card shadow-card">
+          <SparklesIcon className={ai.loading ? "size-3.5 animate-pulse" : "size-3.5"} />
+        </span>
         {ai.loading
           ? ai.preparing
             ? "Getting AI ready (first time on this computer only)…"
@@ -459,8 +502,8 @@ function AiMessageMatches({
       {[...ai.matches].sort((a, b) => Number(a.item.kind === "package") - Number(b.item.kind === "package")).map(({ token, confidence, item }) => (
         <div key={token} className="flex flex-col gap-1">
           <p className="px-1.5 text-[12px] text-muted-foreground">
-            For &ldquo;<span className="font-medium text-foreground">{token}</span>&rdquo;
-            {confidence === "low" ? " · possible match, please check" : ""}
+            For &ldquo;<span className="font-semibold text-foreground">{token}</span>&rdquo;
+            {confidence === "low" ? <span className="text-warning-foreground"> · possible match, please check</span> : ""}
           </p>
           {item.kind === "test" ? (
             <TestResultCard

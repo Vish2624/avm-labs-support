@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { CSSProperties } from "react";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, HistoryIcon, LogOutIcon, PackageIcon, ReceiptTextIcon, ShieldCheckIcon, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
@@ -19,13 +19,13 @@ import { useQuote } from "@/components/workspace/quote/quote-provider";
 import { signOutAction } from "@/app/(dashboard)/actions";
 import type { AuthUser } from "@/types/auth";
 
-const navItems = [
-  { href: "/workspace", label: "Quote Builder" },
-  { href: "/profiles", label: "Packages" },
-  { href: "/updates", label: "Updates" },
+const navItems: { href: string; label: string; icon: LucideIcon }[] = [
+  { href: "/workspace", label: "Quote Builder", icon: ReceiptTextIcon },
+  { href: "/profiles", label: "Packages", icon: PackageIcon },
+  { href: "/updates", label: "Updates", icon: HistoryIcon },
 ];
 
-const adminItem = { href: "/admin", label: "Admin" };
+const adminItem = { href: "/admin", label: "Admin", icon: ShieldCheckIcon };
 
 // Pages whose content is priced per location — the header's location
 // picker only shows on these, so it never looks like it does something on
@@ -54,7 +54,7 @@ export function AppHeader({ user }: { user: AuthUser }) {
   const name = displayName(user.email);
   const selectedLocation = locations.find((location) => location.id === locationId);
 
-  const navLinks = items.map(({ href, label }) => {
+  const navLinks = items.map(({ href, label, icon: Icon }) => {
     const active = pathname === href || pathname.startsWith(`${href}/`);
     return (
       <Link
@@ -62,10 +62,13 @@ export function AppHeader({ user }: { user: AuthUser }) {
         href={href}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] px-3 text-sm whitespace-nowrap font-medium transition-colors duration-200",
-          active ? "bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          "flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13.5px] whitespace-nowrap font-semibold transition-[background,color,box-shadow] duration-200",
+          active
+            ? "bg-card text-primary shadow-card ring-1 ring-border"
+            : "text-muted-foreground hover:bg-card/70 hover:text-foreground"
         )}
       >
+        <Icon className={cn("size-4", active ? "text-primary" : "text-muted-foreground/80")} />
         {label}
         {/* What's on the quote, visible from every page. */}
         {href === "/workspace" && lineItems.length > 0 ? (
@@ -82,20 +85,20 @@ export function AppHeader({ user }: { user: AuthUser }) {
   });
 
   return (
-    <header className="relative z-20 shrink-0 border-b border-border bg-card">
+    <header className="relative z-20 shrink-0 border-b border-border bg-card/90 backdrop-blur-md">
       {/* The logo + menu column takes the width it needs (so "Admin" is never
           cut off); the location picker centres in the space left. */}
-      <div className="grid h-16 grid-cols-[auto_1fr_auto] items-center gap-2 px-3 md:h-[88px] md:gap-4 md:px-5">
-        <div className="flex min-w-0 items-center gap-3 lg:gap-5">
+      <div className="grid h-16 grid-cols-[auto_1fr_auto] items-center gap-2 px-3 md:h-[72px] md:gap-4 md:px-5">
+        <div className="flex min-w-0 items-center gap-3 lg:gap-6">
           <Link href="/workspace" className="shrink-0" title="AVM Support">
             {/* eslint-disable-next-line @next/next/no-img-element -- static local SVG, no benefit from next/image */}
             <img
               src="/logo/avm-labs-logo-full.svg"
               alt="AVM Labs"
-              className="h-12 w-auto rounded-lg p-0.5 md:h-[60px] xl:h-[72px] dark:bg-white"
+              className="h-12 w-auto rounded-lg p-0.5 md:h-[62px] dark:bg-white"
             />
           </Link>
-          <nav className="hidden shrink-0 gap-0.5 md:flex">{navLinks}</nav>
+          <nav className="hidden shrink-0 gap-1 rounded-full bg-muted p-1 md:flex">{navLinks}</nav>
         </div>
 
         {showLocation && locations.length > 0 ? (
@@ -151,17 +154,16 @@ export function AppHeader({ user }: { user: AuthUser }) {
             <button
               type="submit"
               title={`Sign out (${user.email})`}
-              className="flex h-[42px] items-center gap-2.5 rounded-[11px] pr-2.5 pl-1 transition-colors hover:bg-muted"
+              className="group flex h-11 items-center gap-2.5 rounded-full border border-border bg-card py-1 pr-3 pl-1 shadow-card transition-[border-color,box-shadow] hover:border-destructive/30 hover:shadow-lift"
             >
-              <span className="grid size-8 place-items-center rounded-full bg-primary/10 text-[13px] font-semibold text-primary">
+              <span className="grid size-9 place-items-center rounded-full bg-gradient-to-br from-primary to-[oklch(0.45_0.2_275)] text-[13px] font-bold text-primary-foreground">
                 {name.charAt(0)}
               </span>
               <span className="hidden flex-col items-start leading-tight sm:flex">
-                <span className="text-[13px] font-medium">{name}</span>
-                <span className="text-[11px] text-muted-foreground">
-                  {user.role === "admin" ? "Admin" : "Agent"} · Sign out
-                </span>
+                <span className="text-[13px] font-semibold">{name}</span>
+                <span className="text-[11px] text-muted-foreground">{user.role === "admin" ? "Admin" : "Agent"}</span>
               </span>
+              <LogOutIcon className="hidden size-4 text-muted-foreground transition-colors group-hover:text-destructive sm:block" />
             </button>
           </form>
         </div>

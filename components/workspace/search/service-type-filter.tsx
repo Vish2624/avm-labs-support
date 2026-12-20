@@ -19,7 +19,7 @@ export function ServiceTypeFilterSelector({
   onChange: (serviceType: ServiceTypeFilter) => void;
 }) {
   return (
-    <div className="flex gap-1.5" role="group" aria-label="Service type">
+    <div className="inline-flex rounded-full bg-muted p-1" role="group" aria-label="Service type">
       {SERVICE_TYPE_FILTERS.map((serviceType) => {
         const active = value === serviceType;
         return (
@@ -29,10 +29,10 @@ export function ServiceTypeFilterSelector({
             aria-pressed={active}
             onClick={() => onChange(serviceType)}
             className={cn(
-              "h-[34px] rounded-full border px-[13px] text-[13.5px] font-medium whitespace-nowrap transition-all duration-250",
+              "h-8 rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap transition-[background,color,box-shadow] duration-200",
               active
-                ? "border-primary bg-primary/10 text-primary"
-                : "border-border bg-card text-foreground hover:border-primary"
+                ? "bg-card text-primary shadow-card ring-1 ring-border"
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
             {SERVICE_TYPE_FILTER_LABELS[serviceType]}

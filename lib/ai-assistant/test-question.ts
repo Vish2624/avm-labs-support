@@ -7,7 +7,7 @@ import { normalizeQuery } from "@/lib/search/matching/normalize-query";
 import { matchScore } from "@/lib/search/matching/fuzzy-match";
 import { buildSearchCandidates } from "@/lib/search/matching/build-search-candidates";
 import { rankResults } from "@/lib/search/matching/rank-results";
-import { formatTat } from "@/lib/utils/format-tat";
+import { formatTat, hasTat } from "@/lib/utils/format-tat";
 import { formatCurrency } from "@/lib/utils/format-currency";
 import { customerName, friendlyName } from "./customer-labels";
 import { AVAILABILITY_LABELS } from "@/lib/constants/availability";
@@ -61,6 +61,15 @@ export const QUESTION_FILLER = new Set([
 /** "parameters", and misspellings like "paramters" / "params". */
 const PARAMETER_WORD = /^param/;
 const PACKAGE_WORDS = /\b(profile|package|panel|pack)\b/g;
+
+/**
+ * A report-time question about an item with no report time set (a
+ * support-only test with none yet): the customer's reply and the agent's
+ * answer say so in words, never "TAT not set". Elsewhere an unknown report
+ * time is just left out.
+ */
+export const UNKNOWN_TAT_REPLY = "report time to be confirmed";
+export const UNKNOWN_TAT_TEXT = "no report time in our records — please confirm with the lab team";
 
 /** Test named exactly or by an exact alias (score 100), or a package name matching at least this well (0-100). */
 const PACKAGE_MATCH_SCORE = 88;
@@ -314,19 +323,20 @@ export function recordsReply(subject: TestQuestionSubject, items: AiSuggestion[]
   const bullets = (render: (item: AiSuggestion) => string) =>
     items.length === 1 ? `${render(items[0])}.` : `\n\n${items.map((item) => `• ${render(item)}`).join("\n")}`;
   const price = (item: AiSuggestion) => formatCurrency(item.price);
-  const ready = (item: AiSuggestion) => `report ready in ${formatTat(item.tatText)}`;
+  // Null when no report time is set: left out after a price, "to be confirmed" when it's what was asked.
+  const ready = (item: AiSuggestion) => (hasTat(item.tatText) ? `report ready in ${formatTat(item.tatText)}` : null);
   const status = (item: AiSuggestion) =>
     item.availability === "available" ? "available" : AVAILABILITY_LABELS[item.availability].toLowerCase();
 
   switch (subject) {
     case "price":
-      return `Hi! ${bullets((item) => `${customerName(item)} – ${price(item)}, ${ready(item)}`)}`;
+      return `Hi! ${bullets((item) => `${customerName(item)} – ${price(item)}${ready(item) ? `, ${ready(item)}` : ""}`)}`;
     case "details":
       return detailsAnswer(items, []).reply;
     case "sample":
       return sampleAnswer(items, []).reply;
     case "tat":
-      return `Hi! ${bullets((item) => `${customerName(item)} – ${ready(item)}`)}`;
+      return `Hi! ${bullets((item) => `${customerName(item)} – ${ready(item) ?? UNKNOWN_TAT_REPLY}`)}`;
     case "availability":
       return `Hi! ${bullets((item) => `${customerName(item)} – ${status(item)}`)}`;
     case "components":
@@ -390,7 +400,13 @@ export function builtinAnswer(subject: TestQuestionSubject, items: AiSuggestion[
         text: "Found in our test list — open it in Test search to see the price and add it to the quotation.",
       };
     case "tat":
-      return { subject, verdict: null, text: lines((item) => `${item.name}: report ready in ${formatTat(item.tatText)}`) };
+      return {
+        subject,
+        verdict: null,
+        text: lines((item) =>
+          hasTat(item.tatText) ? `${item.name}: report ready in ${formatTat(item.tatText)}` : `${item.name}: ${UNKNOWN_TAT_TEXT}`
+        ),
+      };
     case "availability":
       return {
         subject,

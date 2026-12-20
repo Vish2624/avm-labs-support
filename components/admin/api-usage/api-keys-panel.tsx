@@ -20,6 +20,16 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import {
+  AdminSectionLabel,
+  adminCardClass,
+  adminInputClass,
+  adminLabelClass,
+  adminPrimaryButtonClass,
+  adminRowButtonClass,
+  adminSecondaryButtonClass,
+  adminSelectClass,
+} from "@/components/admin/admin-ui";
 import { API_KEY_ROLES, API_KEY_ROLE_LABELS, type ApiKey, type ApiKeyRole } from "@/types/api-key";
 import type { CallStats, KeyState } from "@/lib/api-usage/summarize";
 
@@ -31,13 +41,18 @@ export interface KeyRow {
   successRate: number | null;
 }
 
-const STATE_STYLES: Record<KeyState, { label: string; dot: string; badge: string }> = {
-  working: { label: "Working", dot: "bg-success", badge: "bg-success/15 text-success-foreground" },
-  idle: { label: "Not used today", dot: "bg-muted-foreground/40", badge: "bg-muted text-muted-foreground" },
-  failing: { label: "Failing", dot: "bg-warning", badge: "bg-warning/20 text-warning-foreground" },
-  limit: { label: "Daily limit reached", dot: "bg-destructive", badge: "bg-destructive/12 text-destructive" },
-  paused: { label: "Paused", dot: "bg-muted-foreground/40", badge: "bg-muted text-muted-foreground" },
-  missing: { label: "Not set in Vercel", dot: "bg-muted-foreground/40", badge: "bg-muted text-muted-foreground" },
+const STATE_STYLES: Record<KeyState, { label: string; dot: string; badge: string; card: string }> = {
+  working: { label: "Working", dot: "bg-success", badge: "bg-success/12 text-success-foreground", card: "border-success/25" },
+  idle: { label: "Not used today", dot: "bg-muted-foreground/40", badge: "bg-muted text-muted-foreground", card: "" },
+  failing: { label: "Failing", dot: "bg-warning", badge: "bg-warning/20 text-warning-foreground", card: "border-warning/50 bg-warning/[0.05]" },
+  limit: {
+    label: "Daily limit reached",
+    dot: "bg-destructive",
+    badge: "bg-destructive/12 text-destructive",
+    card: "border-destructive/30 bg-destructive/[0.03]",
+  },
+  paused: { label: "Paused", dot: "bg-muted-foreground/40", badge: "bg-muted text-muted-foreground", card: "" },
+  missing: { label: "Not set in Vercel", dot: "bg-muted-foreground/40", badge: "bg-muted text-muted-foreground", card: "" },
 };
 
 const seconds = (ms: number | null) => (ms === null ? "—" : `${(ms / 1000).toFixed(1)} s`);
@@ -68,7 +83,7 @@ function UsageMeter({ used, limit }: { used: number; limit: number | null }) {
   const share = Math.min(1, used / limit);
   const tone = share >= 0.9 ? "bg-destructive" : share >= 0.7 ? "bg-warning" : "bg-success";
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <div
         className="h-2 overflow-hidden rounded-full bg-muted"
         role="meter"
@@ -91,7 +106,7 @@ function UsageMeter({ used, limit }: { used: number; limit: number | null }) {
 function RoleSelect({ value, onChange }: { value: ApiKeyRole; onChange: (role: ApiKeyRole) => void }) {
   return (
     <Select value={value} onValueChange={(next) => next && onChange(next as ApiKeyRole)}>
-      <SelectTrigger className="w-full">
+      <SelectTrigger className={cn("w-full", adminSelectClass)}>
         <SelectValue>{(v: string) => API_KEY_ROLE_LABELS[v as ApiKeyRole]}</SelectValue>
       </SelectTrigger>
       <SelectContent>
@@ -167,62 +182,74 @@ function KeyDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[460px]">
-        <form onSubmit={save} className="flex flex-col gap-4">
+      <DialogContent className="rounded-[20px] p-5 sm:max-w-[480px]">
+        <form onSubmit={save} className="flex flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>{editing ? `Edit ${editing.label}` : "Add a Gemini key"}</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="text-lg font-bold tracking-tight">{editing ? `Edit ${editing.label}` : "Add a Gemini key"}</DialogTitle>
+            <DialogDescription className="leading-relaxed">
               {editing
                 ? "Change its name, which feature uses it first, or its daily limit."
                 : "Get a free key at aistudio.google.com/apikey — one per Google account, so each has its own daily quota. It's checked with Google before it's saved, and used straight away."}
             </DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="key-label">Name</Label>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="key-label" className={adminLabelClass}>Name</Label>
             <Input
               id="key-label"
               value={values.label}
               maxLength={60}
+              className={adminInputClass}
               placeholder="e.g. Ramis account 2"
               onChange={(event) => setValues({ ...values, label: event.target.value })}
             />
           </div>
           {editing ? null : (
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="key-value">API key</Label>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="key-value" className={adminLabelClass}>API key</Label>
               <Input
                 id="key-value"
                 value={values.apiKey}
                 autoComplete="off"
                 spellCheck={false}
                 placeholder="AIza…"
-                className="font-mono"
+                className={cn(adminInputClass, "font-mono")}
                 onChange={(event) => setValues({ ...values, apiKey: event.target.value.trim() })}
               />
             </div>
           )}
-          <div className="flex flex-col gap-1.5">
-            <Label>Used for</Label>
+          <div className="flex flex-col gap-2">
+            <Label className={adminLabelClass}>Used for</Label>
             <RoleSelect value={values.role} onChange={(role) => setValues({ ...values, role })} />
             <p className="text-xs text-muted-foreground">
               A feature tries its own keys first, then Shared keys, then other features&apos; keys, then Backup keys.
             </p>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="key-limit">Daily limit (requests per day)</Label>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="key-limit" className={adminLabelClass}>Daily limit (requests per day)</Label>
             <Input
               id="key-limit"
               inputMode="numeric"
+              className={cn(adminInputClass, "tabular-nums")}
               value={values.dailyLimit}
               placeholder="Optional — from aistudio.google.com → Usage"
               onChange={(event) => setValues({ ...values, dailyLimit: event.target.value })}
             />
           </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+          <DialogFooter className="-mx-5 -mb-5 mt-1 rounded-b-[20px] border-t border-border bg-muted/40 px-5 py-4">
+            <Button
+              type="button"
+              variant="outline"
+              className={adminSecondaryButtonClass}
+              onClick={() => onOpenChange(false)}
+              disabled={saving}
+            >
               Cancel
             </Button>
-            <Button type="submit" disabled={saving || !values.label.trim() || (!editing && values.apiKey.length < 10)}>
+            <Button
+              type="submit"
+              className={adminPrimaryButtonClass}
+              disabled={saving || !values.label.trim() || (!editing && values.apiKey.length < 10)}
+            >
               {saving ? (editing ? "Saving…" : "Checking key…") : editing ? "Save" : "Add key"}
             </Button>
           </DialogFooter>
@@ -271,35 +298,40 @@ export function ApiKeysPanel({ rows }: { rows: KeyRow[] }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[13px] font-semibold tracking-[0.05em] text-muted-foreground uppercase">
-          Keys · {rows.filter((row) => row.key.active && row.key.hint).length} in use
-        </h2>
-        <Button size="sm" onClick={() => setDialog({ open: true, editing: null })}>
+        <AdminSectionLabel>Keys · {rows.filter((row) => row.key.active && row.key.hint).length} in use</AdminSectionLabel>
+        <Button className={adminPrimaryButtonClass} onClick={() => setDialog({ open: true, editing: null })}>
           <PlusIcon /> Add key
         </Button>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {rows.map(({ key, state, today, successRate }) => {
           const style = STATE_STYLES[state];
           return (
             <div
               key={key.id}
-              className={cn("flex flex-col gap-3 rounded-xl border border-border bg-card px-4 py-3.5", !key.active && "opacity-70")}
+              className={cn(
+                adminCardClass,
+                "flex flex-col gap-4 p-5 transition-[box-shadow,border-color] hover:shadow-lift",
+                style.card,
+                !key.active && "opacity-70"
+              )}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
-                    <KeyRoundIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                  <p className="flex items-center gap-2 truncate text-[15px] font-semibold">
+                    <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/8 text-primary">
+                      <KeyRoundIcon className="size-3.5" />
+                    </span>
                     {key.label}
                   </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
+                  <p className="mt-1.5 text-xs text-muted-foreground">
                     {API_KEY_ROLE_LABELS[key.role]} ·{" "}
                     <span className="font-mono">{key.hint ? `…${key.hint}` : "no value"}</span> ·{" "}
                     {key.envName ? `Vercel (${key.envName})` : "added here"}
                   </p>
                 </div>
-                <span className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold", style.badge)}>
+                <span className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold", style.badge)}>
                   <span className={cn("size-2 rounded-full", style.dot)} />
                   {style.label}
                 </span>
@@ -307,39 +339,39 @@ export function ApiKeysPanel({ rows }: { rows: KeyRow[] }) {
 
               <UsageMeter used={today.used} limit={key.dailyLimit} />
 
-              <dl className="grid grid-cols-3 gap-2 text-[12.5px]">
+              <dl className="grid grid-cols-3 gap-2 rounded-xl bg-muted/50 px-3 py-2.5 text-[12.5px]">
                 <div>
-                  <dt className="text-muted-foreground">Success</dt>
+                  <dt className="text-[11px] text-muted-foreground">Success</dt>
                   <dd className="font-semibold tabular-nums">{successRate === null ? "—" : `${Math.round(successRate * 100)}%`}</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">Typical time</dt>
+                  <dt className="text-[11px] text-muted-foreground">Typical time</dt>
                   <dd className="font-semibold tabular-nums">{seconds(today.p50)}</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">Last used</dt>
+                  <dt className="text-[11px] text-muted-foreground">Last used</dt>
                   <dd className="font-semibold tabular-nums">{today.lastAt ? time(today.lastAt) : "—"}</dd>
                 </div>
               </dl>
               {today.quotaAt ? (
-                <p className="text-[12.5px] text-destructive">
+                <p className="rounded-lg bg-destructive/8 px-3 py-2 text-[12.5px] font-medium text-destructive">
                   Hit its daily limit at {time(today.quotaAt)}
                   {today.okSinceQuota ? " — working again since" : ""}.
                 </p>
               ) : null}
 
-              <div className="flex flex-wrap gap-1.5 border-t border-border pt-3">
-                <Button size="sm" variant="outline" disabled={busy === key.id || !key.hint} onClick={() => test(key)}>
+              <div className="mt-auto flex flex-wrap gap-1.5 border-t border-border pt-4">
+                <Button size="sm" variant="outline" className={adminRowButtonClass} disabled={busy === key.id || !key.hint} onClick={() => test(key)}>
                   <ZapIcon /> Test
                 </Button>
-                <Button size="sm" variant="outline" disabled={busy === key.id} onClick={() => setDialog({ open: true, editing: key })}>
+                <Button size="sm" variant="outline" className={adminRowButtonClass} disabled={busy === key.id} onClick={() => setDialog({ open: true, editing: key })}>
                   <PencilIcon /> Edit
                 </Button>
-                <Button size="sm" variant="outline" disabled={busy === key.id} onClick={() => toggle(key)}>
+                <Button size="sm" variant="outline" className={adminRowButtonClass} disabled={busy === key.id} onClick={() => toggle(key)}>
                   {key.active ? <PauseIcon /> : <PlayIcon />} {key.active ? "Pause" : "Resume"}
                 </Button>
                 {key.envName ? null : (
-                  <Button size="sm" variant="outline" disabled={busy === key.id} onClick={() => setDeleting(key)}>
+                  <Button size="sm" variant="outline" className={adminRowButtonClass} disabled={busy === key.id} onClick={() => setDeleting(key)}>
                     <Trash2Icon /> Delete
                   </Button>
                 )}
@@ -367,7 +399,9 @@ export function ApiKeysPanel({ rows }: { rows: KeyRow[] }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => deleting && remove(deleting)}>Delete</AlertDialogAction>
+            <AlertDialogAction variant="destructive" className="font-semibold" onClick={() => deleting && remove(deleting)}>
+              Delete
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

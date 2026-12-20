@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
+import { PageHeader } from "@/components/layout/page-header";
 import { ServiceTypeSelector } from "@/components/layout/service-type-selector";
 import { useQuote } from "@/components/workspace/quote/quote-provider";
 import { ProfileSearch, type ProfileSearchMode } from "./profile-search";
@@ -93,18 +94,13 @@ export function ProfileSearchClient() {
         : "No package covers any of the resolved tests.";
 
   return (
-    <div className="mx-auto flex h-full max-w-[1000px] flex-col gap-5 overflow-y-auto px-7 py-7">
-      <div className="flex flex-wrap items-end justify-between gap-4 avm-fade-up">
-        <div>
-          <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Packages</h1>
-          <p className="mt-1.5 text-[14.5px] text-muted-foreground">
-            Find a package by its name, or by the tests the customer asked for.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <ServiceTypeSelector value={serviceType} onChange={setServiceType} />
-        </div>
-      </div>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 md:px-8 md:py-8">
+      <PageHeader
+        title="Packages"
+        description="Find a package by its name, or by the tests the customer asked for."
+      >
+        <ServiceTypeSelector value={serviceType} onChange={setServiceType} />
+      </PageHeader>
 
       <ProfileSearch
         mode={mode}
@@ -116,12 +112,17 @@ export function ProfileSearchClient() {
         resolvedByQuery={resolvedByQuery}
       />
 
-      {browsing && !loading && results.length > 0 ? (
-        <p className="-mb-2 px-1 text-[12px] font-semibold tracking-[0.05em] text-muted-foreground uppercase">
-          All {results.length} packages &amp; profiles · A–Z
-        </p>
-      ) : null}
-      <ProfileResults hasQuery={hasQuery} results={results} loading={loading} error={error} emptyMessage={emptyMessage} />
+      <div className="flex flex-col gap-3">
+        {browsing && !loading && results.length > 0 ? (
+          <div className="flex items-center gap-3 px-1">
+            <p className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+              All {results.length} packages &amp; profiles · A–Z
+            </p>
+            <span aria-hidden className="h-px flex-1 bg-border" />
+          </div>
+        ) : null}
+        <ProfileResults hasQuery={hasQuery} results={results} loading={loading} error={error} emptyMessage={emptyMessage} />
+      </div>
     </div>
   );
 }

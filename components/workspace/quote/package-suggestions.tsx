@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon, ClockIcon, PackageIcon, SparklesIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { ProfileTestList } from "@/components/profiles/profile-test-list";
 import { formatCurrency } from "@/lib/utils/format-currency";
-import { formatTat } from "@/lib/utils/format-tat";
+import { formatTat, hasTat } from "@/lib/utils/format-tat";
 import type { ProfileSuggestion } from "@/types/profile";
 import type { QuotationLineItem } from "@/types/quotation";
 
@@ -53,12 +53,15 @@ function pitchOf(suggestion: ProfileSuggestion, lineItems: QuotationLineItem[]) 
 }
 
 const useButtonClassName =
-  "h-8 shrink-0 rounded-[9px] bg-primary px-3 text-[13px] font-medium whitespace-nowrap text-primary-foreground transition-[background,translate,scale,box-shadow] duration-200 hover:-translate-y-px hover:shadow-[0_8px_18px_-10px_var(--primary)] active:scale-95";
+  "h-9 shrink-0 rounded-xl bg-primary px-4 text-[13px] font-semibold whitespace-nowrap text-primary-foreground shadow-card transition-[background,translate,scale,box-shadow] duration-200 hover:-translate-y-px hover:shadow-lift active:scale-95";
+
+const labelChipClassName =
+  "rounded-full bg-primary/8 px-2 py-0.5 text-[10.5px] font-semibold tracking-wide whitespace-nowrap text-primary";
 
 // "80% match": how much of the quote the profile takes over (the website's cards show the same).
 function MatchChip({ percentage }: { percentage: number }) {
   return (
-    <span className="rounded-full bg-success/15 px-2 py-px text-[11px] font-semibold whitespace-nowrap text-success-foreground">
+    <span className="rounded-full bg-success/12 px-2 py-0.5 text-[10.5px] font-semibold tracking-wide whitespace-nowrap text-success-foreground tabular-nums">
       {percentage}% match
     </span>
   );
@@ -66,9 +69,9 @@ function MatchChip({ percentage }: { percentage: number }) {
 
 function Pill({ text, save }: { text: string; save: boolean }) {
   return save ? (
-    <span className="rounded-full bg-success/15 px-2 py-px text-[11px] font-semibold whitespace-nowrap text-success-foreground">{text}</span>
+    <span className="rounded-full bg-success/12 px-2 py-0.5 text-[10.5px] font-semibold tracking-wide whitespace-nowrap text-success-foreground">{text}</span>
   ) : (
-    <span className="text-[11px] whitespace-nowrap text-muted-foreground">{text}</span>
+    <span className="text-[11px] font-medium whitespace-nowrap text-muted-foreground">{text}</span>
   );
 }
 
@@ -110,11 +113,14 @@ export function PackageSuggestions({
   }
 
   return (
-    <div className="flex shrink-0 flex-col gap-2 border-t border-border bg-card px-7 pt-3 pb-4">
-      <p className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{title}</p>
+    <div className="flex shrink-0 flex-col gap-2 border-t border-border bg-muted/40 px-3 pt-3 pb-3.5 md:px-5 avm-fade-up">
+      <p className="flex items-center gap-1.5 px-1 text-[11px] font-semibold tracking-[0.08em] text-primary uppercase">
+        <SparklesIcon aria-hidden className="size-3.5" />
+        {title}
+      </p>
 
       {loading || suggestions.length === 0 ? (
-        <Skeleton className="h-[66px] w-full rounded-2xl" />
+        <Skeleton className="h-[74px] w-full rounded-2xl" />
       ) : (
         <>
           {shown.map((suggestion) => {
@@ -122,20 +128,21 @@ export function PackageSuggestions({
             return (
               <div
                 key={suggestion.profileId}
-                className="flex items-center gap-3.5 rounded-[14px] border border-primary/20 bg-primary/[0.04] px-3.5 py-3"
+                className="flex items-center gap-3.5 rounded-2xl border border-primary/20 bg-card px-4 py-3.5 shadow-card transition-[border-color,box-shadow] duration-200 hover:border-primary/35 hover:shadow-lift"
               >
+                <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/8 text-primary max-sm:hidden">
+                  <PackageIcon aria-hidden className="size-5" />
+                </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold">{suggestion.name}</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="mr-0.5 text-[15px] leading-snug font-semibold">{suggestion.name}</span>
                     <MatchChip percentage={suggestion.matchPercentage} />
-                    {pitch && (
-                      <span className="rounded-full bg-primary/10 px-2 py-px text-[11px] font-semibold text-primary">{pitch.label}</span>
-                    )}
+                    {pitch && <span className={labelChipClassName}>{pitch.label}</span>}
                   </div>
-                  {pitch && <p className="mt-0.5 truncate text-xs text-muted-foreground">{pitch.headline}</p>}
+                  {pitch && <p className="mt-1 truncate text-xs font-medium text-muted-foreground">{pitch.headline}</p>}
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="text-sm font-semibold whitespace-nowrap text-primary tabular-nums">{formatCurrency(suggestion.price)}</span>
+                  <span className="text-base font-bold tracking-tight whitespace-nowrap text-primary tabular-nums">{formatCurrency(suggestion.price)}</span>
                   {pitch && <Pill text={pitch.pill} save={pitch.save} />}
                 </div>
                 <button type="button" onClick={() => handleUse(suggestion)} className={useButtonClassName}>
@@ -147,7 +154,7 @@ export function PackageSuggestions({
           <button
             type="button"
             onClick={() => setShowAll(true)}
-            className="flex h-[34px] items-center justify-between rounded-[9px] px-3 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex h-9 items-center justify-between rounded-xl px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-card hover:text-primary hover:shadow-card"
           >
             <span>
               {suggestions.length > SHOWN
@@ -176,7 +183,7 @@ export function PackageSuggestions({
               return (
                 <div key={suggestion.profileId} className="flex flex-col gap-2.5 py-4 first:pt-1">
                   {picks.length > 0 && index === picks.length && (
-                    <p className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+                    <p className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
                       Also have tests on this quote
                     </p>
                   )}
@@ -185,17 +192,23 @@ export function PackageSuggestions({
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[15px] font-semibold">{suggestion.name}</span>
                         <MatchChip percentage={suggestion.matchPercentage} />
-                        {pitch && (
-                          <span className="rounded-full bg-primary/10 px-2 py-px text-[11px] font-semibold text-primary">{pitch.label}</span>
-                        )}
+                        {pitch && <span className={labelChipClassName}>{pitch.label}</span>}
                       </div>
                       {pitch && <p className="mt-0.5 text-[13px] font-medium">{pitch.headline}</p>}
-                      <p className="mt-0.5 text-[12.5px] text-muted-foreground">
-                        {pitch ? `${pitch.detail} ` : ""}Ready in {formatTat(suggestion.tatText)}.
-                      </p>
+                      {pitch || hasTat(suggestion.tatText) ? (
+                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                          {pitch ? `${pitch.detail} ` : ""}
+                          {hasTat(suggestion.tatText) ? (
+                            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                              <ClockIcon aria-hidden className="size-3 text-muted-foreground/70" />
+                              Ready in {formatTat(suggestion.tatText)}.
+                            </span>
+                          ) : null}
+                        </p>
+                      ) : null}
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
-                      <span className="text-sm font-semibold whitespace-nowrap text-primary tabular-nums">{formatCurrency(suggestion.price)}</span>
+                      <span className="text-base font-bold tracking-tight whitespace-nowrap text-primary tabular-nums">{formatCurrency(suggestion.price)}</span>
                       {pitch && <Pill text={pitch.pill} save={pitch.save} />}
                     </div>
                   </div>

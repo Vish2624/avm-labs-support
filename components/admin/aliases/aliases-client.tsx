@@ -3,7 +3,7 @@
 import { useState } from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { PlusIcon, UploadIcon } from "lucide-react";
+import { PlusIcon, SearchIcon, UploadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { AliasTable } from "./alias-table";
 import { AliasForm } from "./alias-form";
 import { AliasImportDialog } from "./alias-import-dialog";
+import { adminPrimaryButtonClass, adminSearchClass, adminSecondaryButtonClass } from "@/components/admin/admin-ui";
 import { fetcher } from "@/lib/utils/fetcher";
 import type { AliasWithTest } from "@/lib/database/aliases";
 import type { Test } from "@/types/test";
@@ -106,18 +107,24 @@ export function AliasesClient({ tests }: { tests: Test[] }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <Input
-          placeholder="Search aliases…"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          className="max-w-xs"
-        />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative w-full max-w-sm">
+          <SearchIcon
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            placeholder="Search aliases…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className={adminSearchClass}
+          />
+        </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" onClick={() => setImporting(true)}>
+          <Button variant="outline" className={adminSecondaryButtonClass} onClick={() => setImporting(true)}>
             <UploadIcon /> Import from Excel
           </Button>
-          <Button size="sm" onClick={() => setCreating(true)}>
+          <Button className={adminPrimaryButtonClass} onClick={() => setCreating(true)}>
             <PlusIcon /> New alias
           </Button>
         </div>
@@ -136,9 +143,9 @@ export function AliasesClient({ tests }: { tests: Test[] }) {
           }
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="gap-5 rounded-[20px] p-5 sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{editing ? `Edit "${editing.alias}"` : "New alias"}</DialogTitle>
+            <DialogTitle className="text-lg font-bold tracking-tight">{editing ? `Edit "${editing.alias}"` : "New alias"}</DialogTitle>
           </DialogHeader>
           <AliasForm
             key={editing?.id ?? "new"}
@@ -165,7 +172,9 @@ export function AliasesClient({ tests }: { tests: Test[] }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
+            <AlertDialogAction variant="destructive" className="font-semibold" onClick={handleDelete}>
+              Delete
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

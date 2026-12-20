@@ -1,5 +1,7 @@
+import { TagsIcon } from "lucide-react";
 import { listAllTests } from "@/lib/database/tests";
 import { AliasesClient } from "@/components/admin/aliases/aliases-client";
+import { AdminPageHeader } from "@/components/admin/admin-ui";
 
 // Aliases — Manage alternative/misspelled/customer terminology mapped to
 // AVM tests.
@@ -7,15 +9,14 @@ export default async function AliasesPage() {
   const tests = await listAllTests();
 
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold">Aliases</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Curate alternative/misspelled/customer terminology mapped to catalog tests.
-        </p>
-      </div>
+    <>
+      <AdminPageHeader
+        icon={TagsIcon}
+        title="Aliases"
+        description="Curate alternative/misspelled/customer terminology mapped to catalog tests."
+      />
 
       <AliasesClient tests={tests} />
-    </div>
+    </>
   );
 }

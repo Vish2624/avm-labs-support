@@ -1,7 +1,9 @@
+import { HistoryIcon, DownloadIcon } from "lucide-react";
 import { listActiveLocations } from "@/lib/database/locations";
 import { listAuditLogEntries } from "@/lib/database/audit-log";
 import { ExportOptions } from "@/components/admin/export/export-options";
 import { ExportHistory } from "@/components/admin/export/export-history";
+import { AdminCard, AdminPageHeader } from "@/components/admin/admin-ui";
 
 // Export — Download current active data as .xlsx: test catalog or a
 // location's price list. Always built fresh from the database, never from
@@ -18,20 +20,14 @@ export default async function ExportPage() {
     .slice(0, 10);
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-xl font-semibold">Export</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Download current active data as .xlsx.</p>
-      </div>
+    <>
+      <AdminPageHeader icon={DownloadIcon} title="Export" description="Download current active data as .xlsx." />
 
       <ExportOptions locations={locations} />
 
-      <div>
-        <h2 className="text-sm font-medium">Recent exports</h2>
-        <div className="mt-2">
-          <ExportHistory entries={recentExports} />
-        </div>
-      </div>
-    </div>
+      <AdminCard icon={HistoryIcon} title="Recent exports" bodyClassName="p-2 md:p-2">
+        <ExportHistory entries={recentExports} />
+      </AdminCard>
+    </>
   );
 }

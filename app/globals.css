@@ -54,6 +54,14 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  /* Resting white panels and cards on the grey canvas. */
+  --shadow-card:
+    0 1px 2px oklch(0.25 0.03 258 / 0.05),
+    0 2px 8px -2px oklch(0.25 0.03 258 / 0.07);
+  /* Hover lift for clickable cards. */
+  --shadow-lift:
+    0 2px 4px -1px oklch(0.25 0.03 258 / 0.06),
+    0 12px 28px -10px oklch(0.25 0.04 258 / 0.18);
   --shadow-elevated:
     0 1px 2px -1px oklch(0.2 0.02 258 / 0.09),
     0 8px 20px -8px oklch(0.2 0.03 258 / 0.16);
@@ -66,29 +74,29 @@
 }
 
 :root {
-  --radius: 0.75rem;
+  --radius: 0.875rem;
 
-  /* Cool, near-white canvas from the "Support Workspace v2" redesign —
-     panels are white and told apart from it by hairline borders, not tint. */
-  --background: oklch(0.982 0.003 255);
-  --foreground: oklch(0.22 0.02 258);
+  /* "Clean & bright" (Dec 2026 redesign): a soft cool-grey canvas with white
+     cards floating on it — told apart by a hairline border and a soft shadow. */
+  --background: oklch(0.967 0.007 255);
+  --foreground: oklch(0.21 0.025 262);
 
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.02 258);
+  --card-foreground: oklch(0.21 0.025 262);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.02 258);
+  --popover-foreground: oklch(0.21 0.025 262);
 
-  --primary: oklch(0.5 0.16 258);
+  --primary: oklch(0.52 0.19 262);
   --primary-foreground: oklch(0.99 0 0);
 
-  --secondary: oklch(0.955 0.006 258);
-  --secondary-foreground: oklch(0.3 0.015 258);
+  --secondary: oklch(0.958 0.008 258);
+  --secondary-foreground: oklch(0.3 0.02 262);
 
-  --muted: oklch(0.955 0.006 258);
-  --muted-foreground: oklch(0.5 0.015 258);
+  --muted: oklch(0.958 0.007 258);
+  --muted-foreground: oklch(0.52 0.018 262);
 
-  --accent: oklch(0.955 0.012 258);
-  --accent-foreground: oklch(0.22 0.02 258);
+  --accent: oklch(0.95 0.02 262);
+  --accent-foreground: oklch(0.21 0.025 262);
 
   --success: oklch(0.6 0.14 150);
   --success-foreground: oklch(0.42 0.11 150);
@@ -104,9 +112,9 @@
   --loc-kho: oklch(0.5 0.2 300);
   --loc-bah: oklch(0.55 0.15 235);
 
-  --border: oklch(0.92 0.006 258);
-  --input: oklch(0.89 0.006 258);
-  --ring: oklch(0.5 0.16 258);
+  --border: oklch(0.918 0.008 258);
+  --input: oklch(0.885 0.01 258);
+  --ring: oklch(0.52 0.19 262);
 
   --chart-1: oklch(0.55 0.16 258);
   --chart-2: oklch(0.62 0.14 230);

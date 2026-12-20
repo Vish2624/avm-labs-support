@@ -7,9 +7,9 @@ import { AdminSidebar } from "@/components/admin/admin-sidebar";
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6 lg:p-8">
+    <div className="mx-auto grid w-full max-w-7xl gap-6 px-4 py-6 md:px-8 md:py-8 lg:grid-cols-[236px_minmax(0,1fr)] lg:gap-8">
       <AdminSidebar />
-      {children}
+      <div className="flex min-w-0 flex-col gap-6">{children}</div>
     </div>
   );
 }

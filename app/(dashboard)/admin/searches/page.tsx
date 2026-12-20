@@ -1,5 +1,7 @@
+import { SearchXIcon } from "lucide-react";
 import { listAllTests } from "@/lib/database/tests";
 import { SearchesClient, type SearchesTab } from "@/components/admin/searches/searches-client";
+import { AdminPageHeader } from "@/components/admin/admin-ui";
 import { pickTab } from "@/lib/utils/url-tab";
 
 const SEARCHES_TABS: readonly SearchesTab[] = ["missed", "misranked"];
@@ -10,16 +12,14 @@ export default async function MissedSearchesPage({ searchParams }: { searchParam
   const [tests, { tab }] = await Promise.all([listAllTests(), searchParams]);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold">Missed searches</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Searches from the last 90 days that found nothing, or where agents picked a test below the top result. Add an
-          alias and the next search for it finds the right test.
-        </p>
-      </div>
+    <>
+      <AdminPageHeader
+        icon={SearchXIcon}
+        title="Missed searches"
+        description="Searches from the last 90 days that found nothing, or where agents picked a test below the top result. Add an alias and the next search for it finds the right test."
+      />
 
       <SearchesClient tests={tests} initialTab={pickTab(tab, SEARCHES_TABS, "missed")} />
-    </div>
+    </>
   );
 }

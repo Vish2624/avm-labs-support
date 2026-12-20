@@ -55,61 +55,61 @@ export function CalculatedResultCard({
   return (
     <div
       className={cn(
-        "relative rounded-[14px] border border-dashed border-primary/30 px-3 py-3 avm-row-quick dark:border-primary/35",
+        "relative rounded-2xl border border-dashed border-primary/30 bg-muted/30 px-4 py-3.5 avm-row-quick dark:border-primary/35",
         exact && EXACT_MATCH_ROW_CLASS
       )}
     >
       <div className="flex items-center gap-3.5 max-md:flex-wrap max-md:gap-x-3 max-md:gap-y-2.5">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 max-md:basis-full">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[15px] font-medium">{result.officialName}</span>
-            <span className="rounded-[5px] bg-muted px-1.5 py-px text-[10.5px] font-semibold tracking-[0.03em] text-muted-foreground">
+            <span className="text-[15px] leading-snug font-semibold text-foreground">{result.officialName}</span>
+            <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[10.5px] font-semibold tracking-wide text-muted-foreground">
               {group ? "GROUP" : "CALCULATED"}
             </span>
             {exact ? <ExactMatchTag /> : null}
           </div>
           {result.sourceNames.length > 0 ? (
-            <span className="text-[12.5px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               {group ? "Tests: " : "Calculated from "}
               <span className="font-medium text-foreground">{result.sourceNames.join(" + ")}</span>
             </span>
           ) : null}
           {group && partOf.length > 0 ? (
-            <span className="text-[12.5px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               Part of <span className="font-medium text-foreground">{partOf.join(", ")}</span>
             </span>
           ) : null}
           {result.viaProfileCode ? (
             profile ? (
-              <span className="text-[12.5px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 Only done as part of the <span className="font-medium text-foreground">{profile.name}</span>
               </span>
             ) : (
-              <span className="text-[12.5px] text-[oklch(0.55_0.15_60)] dark:text-[oklch(0.8_0.13_75)]">
+              <span className="text-xs text-[oklch(0.55_0.15_60)] dark:text-[oklch(0.8_0.13_75)]">
                 Only done as part of profile {result.viaProfileCode}, which isn&apos;t offered here
               </span>
             )
           ) : orderDiffers && orderNames.length > 0 ? (
-            <span className="text-[12.5px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               Order: <span className="font-medium text-foreground">{orderNames.join(" + ")}</span>
             </span>
           ) : null}
           {!result.viaProfileCode && result.unpricedSources.length > 0 ? (
-            <span className="text-[12.5px] text-[oklch(0.55_0.15_60)] dark:text-[oklch(0.8_0.13_75)]">
+            <span className="text-xs text-[oklch(0.55_0.15_60)] dark:text-[oklch(0.8_0.13_75)]">
               Not in the price list: {result.unpricedSources.join(", ")}
             </span>
           ) : null}
-          {result.description ? <span className="text-[12.5px] text-muted-foreground">{result.description}</span> : null}
+          {result.description ? <span className="text-xs text-muted-foreground">{result.description}</span> : null}
         </div>
         {total ? (
-          <span className="shrink-0 text-[15px] font-semibold whitespace-nowrap text-primary tabular-nums max-md:ml-auto">
+          <span className="shrink-0 text-base font-bold tracking-tight whitespace-nowrap text-primary tabular-nums max-md:ml-auto">
             {formatCurrency(total)}
           </span>
         ) : null}
         {result.viaProfileCode ? (
           profile ? (
             addedProfileIds.has(profile.profileId) ? (
-              <span className="grid h-[34px] shrink-0 place-items-center rounded-[10px] bg-success/15 px-3 text-[13px] font-medium text-success-foreground">
+              <span className="grid h-9 shrink-0 place-items-center rounded-xl border border-success/30 bg-success/12 px-3.5 text-[13px] font-semibold text-success-foreground">
                 Added ✓
               </span>
             ) : (
@@ -117,14 +117,14 @@ export function CalculatedResultCard({
                 type="button"
                 aria-label={`Add ${profile.name}`}
                 onClick={() => onAddPackage(profile)}
-                className="h-[34px] shrink-0 rounded-[10px] bg-primary/10 px-3 text-[13px] font-medium whitespace-nowrap text-primary transition-[background,color,scale] duration-200 hover:bg-primary hover:text-primary-foreground active:scale-95 dark:bg-primary/15"
+                className="h-9 shrink-0 rounded-xl border border-primary/20 bg-primary/8 px-3.5 text-[13px] font-semibold whitespace-nowrap text-primary transition-[background,color,border-color,translate,scale,box-shadow] duration-200 hover:-translate-y-px hover:border-primary hover:bg-primary hover:text-primary-foreground hover:shadow-lift active:scale-95 dark:bg-primary/15"
               >
                 + Add {profile.name}
               </button>
             )
           ) : null
         ) : result.sources.length === 0 ? null : toAdd.length === 0 ? (
-          <span className="grid h-[34px] w-[84px] shrink-0 place-items-center rounded-[10px] bg-success/15 text-[13px] font-medium text-success-foreground">
+          <span className="grid h-9 w-[88px] shrink-0 place-items-center rounded-xl border border-success/30 bg-success/12 text-[13px] font-semibold text-success-foreground">
             Added ✓
           </span>
         ) : (
@@ -132,7 +132,7 @@ export function CalculatedResultCard({
             type="button"
             aria-label={`Add the tests for ${result.officialName}`}
             onClick={() => onAddMany(toAdd)}
-            className="h-[34px] shrink-0 rounded-[10px] bg-primary/10 px-3 text-[13px] font-medium whitespace-nowrap text-primary transition-[background,color,scale] duration-200 hover:bg-primary hover:text-primary-foreground active:scale-95 dark:bg-primary/15"
+            className="h-9 shrink-0 rounded-xl border border-primary/20 bg-primary/8 px-3.5 text-[13px] font-semibold whitespace-nowrap text-primary transition-[background,color,border-color,translate,scale,box-shadow] duration-200 hover:-translate-y-px hover:border-primary hover:bg-primary hover:text-primary-foreground hover:shadow-lift active:scale-95 dark:bg-primary/15"
           >
             + Add {toAdd.length} test{toAdd.length === 1 ? "" : "s"}
           </button>

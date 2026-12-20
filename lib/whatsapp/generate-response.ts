@@ -1,5 +1,5 @@
 import { formatCurrency } from "@/lib/utils/format-currency";
-import { formatTat } from "@/lib/utils/format-tat";
+import { formatTat, hasTat } from "@/lib/utils/format-tat";
 import { parseTatHours } from "@/lib/utils/parse-tat-hours";
 import { AVAILABILITY_LABELS } from "@/lib/constants/availability";
 import { WHATSAPP_TEMPLATES } from "./templates";
@@ -67,6 +67,11 @@ export function generateWhatsAppResponse(quotation: Quotation, style: ReplyStyle
     return quotation.lineItems.map((item, index) => WHATSAPP_TEMPLATES.woeLine(index + 1, item.name, item.code)).join("\n");
   }
 
+  // An item with no TAT (a support-only test nobody has set one for) takes
+  // no part in this and is never shown one. With such an item on the quote
+  // there's no shared line either — the slowest report time isn't known —
+  // only a per-line TAT on the items that have one.
+  const allTimed = quotation.lineItems.every((item) => hasTat(item.tatText));
   const tatTexts = quotation.lineItems.map((item) => formatTat(item.tatText));
   const uniqueTats = Array.from(new Set(tatTexts));
 
@@ -76,15 +81,17 @@ export function generateWhatsAppResponse(quotation: Quotation, style: ReplyStyle
   // values differ AND can't be confidently compared (unrecognized
   // free-text format): we never guess at an ordering we can't support.
   let sharedTat: string | null = null;
-  if (uniqueTats.length === 1) {
+  if (allTimed && uniqueTats.length === 1) {
     sharedTat = customerTat(uniqueTats[0]);
-  } else {
+  } else if (allTimed) {
     const parsedHours = tatTexts.map(parseTatHours);
     if (parsedHours.every((hours): hours is number => hours !== null)) {
       const slowestIndex = parsedHours.indexOf(Math.max(...parsedHours));
       sharedTat = customerTat(tatTexts[slowestIndex]);
     }
   }
+  /** An item's own TAT on its line: only without a shared one, and only when it has one. */
+  const lineTat = (item: QuotationLineItem) => (sharedTat || !hasTat(item.tatText) ? null : customerTat(item.tatText));
 
   const homeCollectionLines = quotation.freeHomeCollection ? [WHATSAPP_TEMPLATES.freeHomeCollection] : [];
   // Riyadh and Khobar — the Saudi branches, priced in SAR.
@@ -92,14 +99,16 @@ export function generateWhatsAppResponse(quotation: Quotation, style: ReplyStyle
 
   if (style === "summary") {
     // Names only; a TAT that can't be summarized (differing free-text
-    // formats) goes next to each name rather than being guessed at.
-    const names = quotation.lineItems.map((item, index) =>
-      WHATSAPP_TEMPLATES.summaryLine(
+    // formats, or one unknown) goes next to each name that has one rather
+    // than being guessed at.
+    const names = quotation.lineItems.map((item, index) => {
+      const tat = lineTat(item);
+      return WHATSAPP_TEMPLATES.summaryLine(
         index + 1,
-        sharedTat ? item.name : `${item.name} — report within ${customerTat(item.tatText)}`,
+        tat ? `${item.name} — report within ${tat}` : item.name,
         item.availability === "available" ? null : AVAILABILITY_LABELS[item.availability]
-      )
-    );
+      );
+    });
     return [
       WHATSAPP_TEMPLATES.intro(quotation.customerName?.trim() || null),
       "",
@@ -120,7 +129,7 @@ export function generateWhatsAppResponse(quotation: Quotation, style: ReplyStyle
       index + 1,
       item.name,
       formatCurrency(item.price),
-      sharedTat ? null : customerTat(item.tatText),
+      lineTat(item),
       // "Available" is the unremarkable default — only worth telling the
       // customer when a test isn't.
       item.availability === "available" ? null : AVAILABILITY_LABELS[item.availability],

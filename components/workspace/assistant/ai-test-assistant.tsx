@@ -6,10 +6,9 @@ import { CopyIcon, ExternalLinkIcon, InfoIcon, SearchIcon, SparklesIcon, Triangl
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { formatTat } from "@/lib/utils/format-tat";
+import { formatTat, hasTat } from "@/lib/utils/format-tat";
 import { formatCurrency } from "@/lib/utils/format-currency";
 import { AvailabilityPill } from "../availability-pill";
-import { resultsTitleClassName } from "../search/search-results";
 import type { ServiceTypeFilter } from "@/lib/constants/service-types";
 import { isPackage } from "@/lib/search/matching/is-package-name";
 import { SAMPLE_SOURCE_NOTE, sampleLabel, sampleShortLabel } from "@/lib/ai-assistant/sample-guide";
@@ -89,7 +88,7 @@ function FormattedReply({ text }: { text: string }) {
       {blocks.map((block, index) => {
         if (block.kind === "note") {
           return (
-            <p key={index} className="flex gap-2 rounded-lg bg-muted/60 px-3 py-2 text-[12.5px] leading-relaxed text-muted-foreground">
+            <p key={index} className="flex gap-2 rounded-xl bg-muted/70 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-muted-foreground">
               <InfoIcon className="mt-0.5 size-3.5 shrink-0" />
               {block.line}
             </p>
@@ -97,7 +96,7 @@ function FormattedReply({ text }: { text: string }) {
         }
         if (block.kind === "list") {
           return (
-            <ul key={index} className="flex flex-col gap-1.5">
+            <ul key={index} className="flex flex-col gap-2">
               {block.items.map((item, itemIndex) => {
                 const parts = splitItem(item);
                 return (
@@ -106,7 +105,7 @@ function FormattedReply({ text }: { text: string }) {
                     <span>
                       {parts ? (
                         <>
-                          <span className="font-medium">{parts[0]}</span>
+                          <span className="font-semibold">{parts[0]}</span>
                           <span className="text-muted-foreground"> — </span>
                           <span className="text-muted-foreground">
                             <Detail text={parts[1]} />
@@ -214,7 +213,7 @@ export function AiQuestionForm({
         event.preventDefault();
         onSubmit();
       }}
-      className="flex flex-col gap-2.5"
+      className="flex flex-col gap-3 avm-fade-up"
     >
       <textarea
         value={value}
@@ -229,19 +228,19 @@ export function AiQuestionForm({
         placeholder="Ask about the customer's need, e.g. “I want to lose weight, which tests should I check before taking any medicine?”"
         aria-label="Question for the Support Assistant"
         autoFocus
-        className="h-24 w-full resize-y rounded-xl border border-input bg-card px-3.5 py-3 text-sm leading-relaxed outline-none transition-shadow placeholder:text-muted-foreground/80 focus:border-primary focus:ring-4 focus:ring-primary/12"
+        className="min-h-28 w-full resize-y rounded-2xl border border-input bg-card px-4 py-3.5 text-[14.5px] leading-relaxed shadow-card outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-muted-foreground/75 focus:border-primary focus:ring-4 focus:ring-primary/12"
       />
       <div className="flex items-center justify-between gap-3">
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs leading-relaxed text-muted-foreground">
           Suggests tests from our own test list — you choose what goes on the quote.
           <span className="max-md:hidden"> Enter to ask · Shift+Enter for a new line.</span>
         </span>
         <button
           type="submit"
           disabled={!value.trim() || loading}
-          className="flex h-9 shrink-0 items-center gap-2 rounded-[10px] bg-primary px-4 text-[13.5px] font-medium text-primary-foreground transition-[background,translate,scale,box-shadow] duration-200 hover:-translate-y-px hover:shadow-[0_8px_20px_-10px_var(--primary)] active:scale-[0.97] disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+          className="flex h-10 shrink-0 items-center gap-2 rounded-xl bg-primary px-5 text-[13.5px] font-semibold text-primary-foreground shadow-card transition-[background,translate,scale,box-shadow] duration-200 hover:-translate-y-px hover:shadow-lift active:scale-[0.97] disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
         >
-          <SparklesIcon className="size-4" />
+          <SparklesIcon className={cn("size-4", loading && "animate-pulse")} />
           {loading ? "Thinking…" : "Ask Assistant"}
         </button>
       </div>
@@ -251,7 +250,7 @@ export function AiQuestionForm({
 
 function MedicalNotice({ text }: { text: string }) {
   return (
-    <div className="flex gap-2.5 rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-3 text-[12.5px] leading-relaxed">
+    <div className="flex gap-3 rounded-2xl border border-warning/35 bg-warning/10 px-4 py-3.5 text-[12.5px] leading-relaxed">
       <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-warning-foreground" />
       <p>
         <span className="font-semibold">Medical information notice: </span>
@@ -271,7 +270,7 @@ const FASTING_PILL: Record<FastingInfo["required"], { label: string; className: 
 function FastingPill({ fasting }: { fasting: FastingInfo }) {
   const pill = FASTING_PILL[fasting.required];
   return (
-    <span title={fasting.note} className={cn("rounded-full px-2 py-px text-[11.5px] font-medium whitespace-nowrap", pill.className)}>
+    <span title={fasting.note} className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-wide whitespace-nowrap", pill.className)}>
       {pill.label}
     </span>
   );
@@ -284,7 +283,7 @@ function SamplePill({ item }: { item: AiSuggestion }) {
     .map((sample) => (item.kind === "package" ? `${sampleLabel(sample)}: ${sample.tests.join(", ")}` : sampleLabel(sample)))
     .join("\n");
   return (
-    <span title={title} className="rounded-full bg-muted px-2 py-px text-[11.5px] font-medium whitespace-nowrap text-foreground/80">
+    <span title={title} className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold tracking-wide whitespace-nowrap text-foreground/80">
       {item.samples.map(sampleShortLabel).join(" + ")}
     </span>
   );
@@ -311,7 +310,7 @@ const VERDICT_HEADLINE: Record<TestQuestionSubject, Partial<Record<NonNullable<A
 function AnswerCard({ answer }: { answer: AiAnswer }) {
   const headline = answer.verdict ? VERDICT_HEADLINE[answer.subject][answer.verdict] : null;
   return (
-    <div className="rounded-xl border border-border bg-card px-4 py-3.5">
+    <div className="rounded-2xl border border-border bg-card px-5 py-4 shadow-card avm-fade-up">
       {headline ? (
         <p
           className={cn(
@@ -324,9 +323,9 @@ function AnswerCard({ answer }: { answer: AiAnswer }) {
           {headline}
         </p>
       ) : null}
-      <p className={cn("text-[13.5px] leading-relaxed whitespace-pre-line", headline && "mt-1.5")}>{answer.text}</p>
+      <p className={cn("text-[14px] leading-relaxed whitespace-pre-line", headline && "mt-2")}>{answer.text}</p>
       {answer.subject === "fasting" ? (
-        <p className="mt-2 text-[12px] text-muted-foreground">
+        <p className="mt-3 border-t border-border pt-2.5 text-[12px] text-muted-foreground">
           General guidance — always follow the doctor&apos;s or the lab&apos;s specific instructions.
         </p>
       ) : null}
@@ -349,8 +348,8 @@ function SuggestionRow({
   return (
     <label
       className={cn(
-        "flex cursor-pointer items-start gap-3 rounded-[14px] px-2.5 py-3 transition-colors hover:bg-muted/70 avm-row-in",
-        checked && "bg-primary/[0.04]",
+        "flex cursor-pointer items-start gap-3 rounded-xl border border-transparent px-3 py-3 transition-colors hover:bg-muted/60 avm-row-in",
+        checked && "border-primary/15 bg-primary/[0.05] hover:bg-primary/[0.07]",
         // Not offered here: flagged in red so it isn't quoted by mistake.
         unavailable && "border border-destructive/30 bg-destructive/[0.06] hover:bg-destructive/10"
       )}
@@ -363,12 +362,12 @@ function SuggestionRow({
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className={cn("text-[15px] font-medium", unavailable && "text-destructive")}>{item.name}</span>
-          <span className="rounded-[5px] bg-muted px-1.5 py-px font-mono text-[11px] text-muted-foreground">{item.code}</span>
+          <span className={cn("text-[15px] font-semibold", unavailable && "text-destructive")}>{item.name}</span>
+          <span className="rounded-md bg-muted px-1.5 py-px font-mono text-[11.5px] text-muted-foreground">{item.code}</span>
           {item.kind === "package" ? (
             <span
               title={item.tests.map((test) => test.officialName).join(", ")}
-              className="rounded-[5px] bg-primary/10 px-1.5 py-px text-[10.5px] font-semibold text-primary"
+              className="rounded-md bg-primary/8 px-1.5 py-px text-[10.5px] font-semibold tracking-wide text-primary"
             >
               {isPackage(item) ? "PACKAGE" : "PROFILE"} · {item.tests.length} tests
             </span>
@@ -382,9 +381,9 @@ function SuggestionRow({
             {formatCurrency(item.price)}
           </span>
         </div>
-        <span className="text-[12.5px] text-foreground/80">{item.reason}</span>
-        <div className="flex flex-wrap items-center gap-2.5 text-[12.5px] text-muted-foreground">
-          <span className="whitespace-nowrap">Ready in {formatTat(item.tatText)}</span>
+        <span className="text-[13px] leading-relaxed text-foreground/80">{item.reason}</span>
+        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12.5px] text-muted-foreground">
+          {hasTat(item.tatText) ? <span className="whitespace-nowrap">Ready in {formatTat(item.tatText)}</span> : null}
           <AvailabilityPill status={item.availability} />
           <SamplePill item={item} />
           {item.fasting ? <FastingPill fasting={item.fasting} /> : null}
@@ -428,28 +427,40 @@ export function AiAssistantResults({
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-3 px-2.5 pt-2">
-        <span className={resultsTitleClassName}>Understanding the question…</span>
+      <div className="flex flex-col gap-3 px-1 pt-2" aria-busy>
+        <div className="flex items-center gap-3 rounded-2xl border border-primary/15 bg-primary/[0.05] px-4 py-3 dark:bg-primary/[0.08]">
+          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-card text-primary shadow-card">
+            <SparklesIcon className="size-4 animate-pulse" />
+          </span>
+          <span className="text-[13.5px] font-medium">Understanding the question…</span>
+        </div>
         {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-14 w-full rounded-xl" />
+          <Skeleton key={i} className="h-14 w-full rounded-2xl" />
         ))}
       </div>
     );
   }
   if (error) {
-    return <p className="px-2.5 pt-3 text-sm text-destructive">Couldn&apos;t get suggestions: {error}</p>;
+    return (
+      <p className="mx-1 mt-2 flex items-start gap-2.5 rounded-2xl border border-destructive/20 bg-destructive/[0.06] px-4 py-3 text-sm text-destructive">
+        <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
+        <span>Couldn&apos;t get suggestions: {error}</span>
+      </p>
+    );
   }
   if (!response) {
     return (
       <div className="flex flex-col items-center gap-2 px-8 pt-14 text-center">
-        <SparklesIcon className="size-7 text-primary" />
-        <p className="text-[15px] font-medium">Support Assistant</p>
-        <div className="flex max-w-[440px] flex-wrap justify-center gap-1.5">
+        <span className="mb-1 grid size-12 place-items-center rounded-2xl bg-primary/8 text-primary">
+          <SparklesIcon className="size-5" />
+        </span>
+        <p className="text-[15px] font-semibold">Support Assistant</p>
+        <div className="mt-2 flex max-w-[460px] flex-wrap justify-center gap-2">
           {["Tests for hair fall", "Diabetes checkup", "PCOS tests", "Does thyroid test need fasting?", "Price of HbA1c"].map(
             (example) => (
               <span
                 key={example}
-                className="rounded-full border border-border bg-card px-2.5 py-1 text-[12.5px] text-muted-foreground"
+                className="rounded-full border border-border bg-card px-3 py-1 text-[12.5px] font-medium text-muted-foreground shadow-card"
               >
                 {example}
               </span>
@@ -487,12 +498,12 @@ export function AiAssistantResults({
 
   const allSelected = results.length > 0 && selectedItems.length === results.length;
   const actions = (
-    <div className="flex flex-wrap items-center gap-2 px-2.5">
+    <div className="flex flex-wrap items-center gap-2 px-1 pt-1">
       <button
         type="button"
         onClick={openInSearch}
         disabled={selectedItems.length === 0}
-        className="flex h-9 items-center gap-2 rounded-[10px] bg-primary px-4 text-[13.5px] font-medium text-primary-foreground transition-[background,translate,scale,box-shadow] duration-200 hover:-translate-y-px hover:shadow-[0_8px_20px_-10px_var(--primary)] active:scale-[0.97] disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+        className="flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-[13.5px] font-semibold text-primary-foreground shadow-card transition-[background,translate,scale,box-shadow] duration-200 hover:-translate-y-px hover:shadow-lift active:scale-[0.97] disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
       >
         <SearchIcon className="size-4" />
         Open selected in Test search ({selectedItems.length})
@@ -500,7 +511,7 @@ export function AiAssistantResults({
       <button
         type="button"
         onClick={() => selectAll(!allSelected)}
-        className="h-9 rounded-[10px] border border-input px-4 text-[13.5px] font-medium transition-[background,translate,scale] duration-200 hover:-translate-y-px hover:bg-muted active:scale-[0.97]"
+        className="h-10 rounded-xl border border-border bg-card px-4 text-[13.5px] font-semibold shadow-card transition-[background,translate,scale] duration-200 hover:-translate-y-px hover:bg-muted active:scale-[0.97]"
       >
         {allSelected ? "Clear selection" : "Select all"}
       </button>
@@ -520,8 +531,14 @@ export function AiAssistantResults({
 
   const renderGroup = (title: string, items: AiSuggestion[]) =>
     items.length === 0 ? null : (
-      <div className="flex flex-col">
-        <span className={cn(resultsTitleClassName, "px-2.5 pb-1")}>{title}</span>
+      <div className="flex flex-col gap-1 rounded-2xl border border-border bg-card p-2 shadow-card">
+        <span className="flex items-center gap-2 px-2 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+          <span aria-hidden className="size-1.5 rounded-full bg-primary" />
+          {title}
+          <span className="rounded-full bg-primary/8 px-1.5 py-px text-[10.5px] tracking-normal text-primary tabular-nums">
+            {items.length}
+          </span>
+        </span>
         {items.map((item) => (
           <SuggestionRow
             key={aiSuggestionKey(item)}
@@ -541,14 +558,14 @@ export function AiAssistantResults({
     return (
       <div className="flex flex-col gap-4 px-1 pt-2">
         <div className="flex flex-col gap-2.5">
-          <p className="max-w-[85%] self-end rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-[14.5px] text-primary-foreground">
+          <p className="max-w-[85%] self-end rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-[14.5px] leading-relaxed text-primary-foreground shadow-card avm-fade-up">
             {response.query}
           </p>
-          <div className="group relative w-full max-w-[640px] self-start rounded-2xl rounded-bl-md border border-border bg-card px-5 py-4 shadow-sm avm-fade-up">
+          <div className="group relative w-full max-w-[640px] self-start rounded-2xl rounded-bl-md border border-border bg-card px-5 py-4.5 shadow-card avm-fade-up">
             {headline && answer ? (
               <p
                 className={cn(
-                  "mb-3 inline-flex rounded-lg px-3 py-1.5 text-[15px] font-semibold",
+                  "mb-3.5 inline-flex rounded-full px-3.5 py-1.5 text-[14px] font-semibold",
                   answer.subject === "fasting" && answer.verdict === "no" && "bg-success/15 text-success-foreground",
                   answer.subject === "fasting" && answer.verdict !== "no" && "bg-warning/15 text-warning-foreground",
                   answer.subject === "availability" && answer.verdict === "yes" && "bg-success/15 text-success-foreground",
@@ -559,15 +576,16 @@ export function AiAssistantResults({
               </p>
             ) : null}
             <FormattedReply text={reply} />
-            <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-2.5">
-              <span className="text-[11px] text-muted-foreground">
+            <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3">
+              <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                <SparklesIcon className="size-3 text-primary" />
                 {response.engine === "gemini" ? "Support Assistant" : "From our records"}
                 {locationName ? ` · ${locationName}` : ""}
               </span>
               <button
                 type="button"
                 onClick={() => copyText(toWhatsAppText(reply))}
-                className="flex h-7 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-medium text-primary transition-[background,scale] duration-200 hover:bg-primary/10 active:scale-95"
+                className="flex h-8 items-center gap-1.5 rounded-full bg-primary/8 px-3 text-[12.5px] font-semibold text-primary transition-[background,scale] duration-200 hover:bg-primary/15 active:scale-95"
               >
                 <CopyIcon className="size-3.5" /> Copy
               </button>
@@ -581,7 +599,7 @@ export function AiAssistantResults({
 
         {/* Sample/details answers: what's from our records and what's general practice (the tube). */}
         {answer?.subject === "sample" || answer?.subject === "details" ? (
-          <p className="flex gap-2 px-2.5 text-[12px] leading-relaxed text-muted-foreground">
+          <p className="flex gap-2 rounded-xl bg-muted/60 px-3.5 py-2.5 text-[12px] leading-relaxed text-muted-foreground">
             <InfoIcon className="mt-0.5 size-3.5 shrink-0" />
             {SAMPLE_SOURCE_NOTE}
           </p>
@@ -599,19 +617,22 @@ export function AiAssistantResults({
 
   return (
     <div className="flex flex-col gap-4 px-1 pt-2">
-      <div className="rounded-xl border border-primary/20 bg-primary/[0.04] px-4 py-3.5 dark:bg-primary/[0.07]">
+      <div className="rounded-2xl border border-primary/15 bg-primary/[0.05] px-5 py-4 dark:bg-primary/[0.08] avm-fade-up">
         <div className="flex items-center justify-between gap-3">
-          <span className="flex items-center gap-1.5 text-[13px] font-semibold text-primary">
-            <SparklesIcon className="size-4" /> AI Understanding
+          <span className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] text-primary uppercase">
+            <span className="grid size-6 place-items-center rounded-lg bg-card shadow-card">
+              <SparklesIcon className="size-3.5" />
+            </span>
+            AI Understanding
           </span>
           <span className="text-[11.5px] text-muted-foreground">
             {response.engine === "gemini" ? "Gemini" : "Built-in test guide"}
             {locationName ? ` · ${locationName}` : ""}
           </span>
         </div>
-        <p className="mt-1.5 text-[13px] text-muted-foreground">“{response.query}”</p>
+        <p className="mt-2.5 text-[13px] text-muted-foreground italic">“{response.query}”</p>
         {response.topic ? (
-          <p className="mt-1.5 text-[15px] font-medium">
+          <p className="mt-1.5 text-[15px] font-semibold">
             {response.topic}
             {response.intent ? <span className="font-normal text-muted-foreground"> — {response.intent}</span> : null}
           </p>
@@ -626,8 +647,8 @@ export function AiAssistantResults({
           {actions}
         </>
       ) : results.length === 0 ? (
-        <div className="rounded-xl border border-border px-4 py-4 text-[13.5px]">
-          <p className="font-medium">No sufficiently relevant test was found in the current test list.</p>
+        <div className="rounded-2xl border border-border bg-card px-5 py-4 text-[13.5px] shadow-card">
+          <p className="font-semibold">No sufficiently relevant test was found in the current test list.</p>
           <p className="mt-1 text-muted-foreground">Try describing the customer&apos;s condition, symptom, or testing purpose.</p>
         </div>
       ) : (
@@ -639,14 +660,16 @@ export function AiAssistantResults({
       )}
 
       {response.unavailableNote ? (
-        <p className="px-2.5 text-[12.5px] text-muted-foreground">{response.unavailableNote}</p>
+        <p className="px-2 text-[12.5px] leading-relaxed text-muted-foreground">{response.unavailableNote}</p>
       ) : null}
 
       <MedicalNotice text={response.warning} />
 
       {response.sources.length > 0 ? (
-        <div className="flex flex-col gap-1 px-2.5 pb-2">
-          <span className={resultsTitleClassName}>Sources (Google Search)</span>
+        <div className="mb-2 flex flex-col gap-1.5 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-card">
+          <span className="pb-0.5 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+            Sources (Google Search)
+          </span>
           {response.sources.map((source) => (
             <a
               key={source.uri}

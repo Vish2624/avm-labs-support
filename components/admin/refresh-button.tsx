@@ -16,7 +16,7 @@ export function RefreshButton() {
   return (
     <div className="flex items-center gap-2.5">
       {updatedAt && !pending ? (
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs text-muted-foreground tabular-nums">
           Updated {updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
         </span>
       ) : null}
@@ -29,9 +29,9 @@ export function RefreshButton() {
             setUpdatedAt(new Date());
           })
         }
-        className="flex h-9 items-center gap-2 rounded-[10px] border border-border px-3.5 text-[13px] font-medium transition-colors hover:bg-muted disabled:opacity-70"
+        className="flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-4 text-[13.5px] font-semibold shadow-card transition-[background,box-shadow] hover:bg-muted disabled:opacity-70"
       >
-        <RefreshCwIcon className={cn("size-3.5", pending && "animate-spin")} />
+        <RefreshCwIcon className={cn("size-4 text-primary", pending && "animate-spin")} />
         {pending ? "Refreshing…" : "Refresh"}
       </button>
     </div>

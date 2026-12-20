@@ -36,35 +36,52 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <main className="grid min-h-svh grid-cols-1 bg-background lg:grid-cols-[1.1fr_1fr]">
       <BrandPanel locations={locations.map(({ name, currencyCode }) => ({ name, currencyCode }))} />
 
-      <section className="flex min-w-0 flex-col items-center px-6 pt-12 pb-6">
-        <div className="my-auto flex w-full max-w-[420px] flex-col gap-8">
-          <div className="flex flex-col gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element -- static local SVG, no benefit from next/image */}
-            <img
-              src="/logo/avm-labs-logo-full.svg"
-              alt="AVM Labs"
-              className="mb-4 h-20 w-auto self-start lg:hidden dark:rounded-xl dark:bg-white dark:px-3 dark:py-1.5"
-              style={{ animation: `avm-fade-up .6s .05s ${ease} both` }}
-            />
-            <h1 className="m-0 flex flex-wrap gap-2 text-[34px] font-semibold tracking-[-0.025em]">
-              {["Sign", "in", "to"].map((word, index) => (
-                <span key={word} className="inline-block" style={{ animation: `avm-word-in .7s ${0.14 + index * 0.06}s ${ease} both` }}>
-                  {word}
-                </span>
-              ))}
-              <span className="inline-block" style={{ animation: `avm-word-in .7s .32s ${ease} both` }}>
-                AVM Support
-              </span>
-            </h1>
-            <p
-              className="m-0 text-[14.5px] text-muted-foreground"
-              style={{ animation: `avm-fade-up .6s .38s ${ease} both` }}
-            >
-              Enter your username and password to continue.
-            </p>
-          </div>
+      <section className="relative flex min-w-0 flex-col items-center overflow-hidden px-4 pt-10 pb-6 sm:px-6 lg:pt-12">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-40 left-1/2 size-[520px] -translate-x-1/2 rounded-full bg-primary/8 blur-[110px]"
+        />
 
-          <LoginForm returnTo={returnTo} />
+        <div className="relative my-auto flex w-full max-w-[440px] flex-col gap-6">
+          <div
+            className="flex flex-col gap-7 rounded-[24px] border border-border bg-card p-7 shadow-card sm:p-9"
+            style={{ animation: `avm-fade-up .6s .05s ${ease} both` }}
+          >
+            <div className="flex flex-col gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element -- static local SVG, no benefit from next/image */}
+              <img
+                src="/logo/avm-labs-logo-full.svg"
+                alt="AVM Labs"
+                className="mb-3 h-16 w-auto self-start lg:hidden dark:rounded-xl dark:bg-white dark:px-3 dark:py-1.5"
+                style={{ animation: `avm-fade-up .6s .05s ${ease} both` }}
+              />
+              <span
+                className="inline-flex items-center gap-1.5 self-start rounded-full bg-primary/8 px-2.5 py-1 text-[11px] font-semibold tracking-[0.08em] text-primary uppercase"
+                style={{ animation: `avm-fade-up .6s .1s ${ease} both` }}
+              >
+                <span className="size-1.5 rounded-full bg-primary" aria-hidden />
+                Support team
+              </span>
+              <h1 className="m-0 flex flex-wrap gap-x-2 gap-y-1 text-[30px] leading-tight font-bold tracking-[-0.025em]">
+                {["Sign", "in", "to"].map((word, index) => (
+                  <span key={word} className="inline-block" style={{ animation: `avm-word-in .7s ${0.14 + index * 0.06}s ${ease} both` }}>
+                    {word}
+                  </span>
+                ))}
+                <span className="inline-block text-primary" style={{ animation: `avm-word-in .7s .32s ${ease} both` }}>
+                  AVM Support
+                </span>
+              </h1>
+              <p
+                className="m-0 text-sm text-muted-foreground"
+                style={{ animation: `avm-fade-up .6s .38s ${ease} both` }}
+              >
+                Enter your username and password to continue.
+              </p>
+            </div>
+
+            <LoginForm returnTo={returnTo} />
+          </div>
 
           <p
             className="m-0 text-center text-[13px] text-muted-foreground"
@@ -74,7 +91,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </p>
         </div>
 
-        <p className="m-0 pt-10 text-center text-xs text-muted-foreground/80">
+        <p className="relative m-0 pt-10 text-center text-xs text-muted-foreground/80">
           © {new Date().getFullYear()} AVM Labs · Internal use only
         </p>
       </section>

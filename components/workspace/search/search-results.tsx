@@ -1,6 +1,6 @@
 "use client";
 
-import { SparklesIcon } from "lucide-react";
+import { DatabaseIcon, SearchIcon, SearchXIcon, SparklesIcon, type LucideIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TestResultCard } from "./test-result-card";
 import { PackageResultRow } from "./package-result-row";
@@ -20,14 +20,32 @@ export interface SearchResultGroup {
   didYouMean: string | null;
 }
 
-export const resultsTitleClassName = "text-xs font-medium tracking-[0.06em] text-muted-foreground uppercase";
+export const resultsTitleClassName = "text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase";
+
+/** Eyebrow label above a group of results, with its count in a small chip. */
+const groupLabelClassName =
+  "flex items-center gap-2 px-1 pt-1 pb-0.5 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase";
+const groupCountClassName =
+  "grid h-[18px] min-w-[18px] place-items-center rounded-full bg-muted px-1.5 text-[10.5px] font-semibold tracking-normal text-muted-foreground tabular-nums";
 
 function ResultSkeletons() {
   return (
-    <div className="flex flex-col gap-2">
-      <Skeleton className="h-[62px] w-full rounded-xl" />
-      <Skeleton className="h-[62px] w-full rounded-xl" />
-      <Skeleton className="h-[62px] w-full rounded-xl" />
+    <div className="flex flex-col gap-2.5">
+      <Skeleton className="h-[72px] w-full rounded-2xl" />
+      <Skeleton className="h-[72px] w-full rounded-2xl" />
+      <Skeleton className="h-[72px] w-full rounded-2xl" />
+    </div>
+  );
+}
+
+/** Centred empty state: icon tile, title, short muted line. */
+function EmptyState({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-1.5 px-4 py-14 text-center avm-fade-in">
+      <div className="mb-2 grid size-12 place-items-center rounded-2xl bg-primary/8 text-primary">
+        <Icon className="size-5" />
+      </div>
+      {children}
     </div>
   );
 }
@@ -84,24 +102,25 @@ export function SearchResults({
 }) {
   if (catalogEmpty) {
     return (
-      <div className="flex flex-col gap-1.5 px-4 py-14 text-center">
-        <p className="text-[15px] font-medium">No tests are priced{locationName ? ` at ${locationName}` : ""} yet</p>
-        <p className="text-[13px] text-muted-foreground">
+      <EmptyState icon={DatabaseIcon}>
+        <p className="text-[15px] font-semibold">No tests are priced{locationName ? ` at ${locationName}` : ""} yet</p>
+        <p className="max-w-sm text-[13px] text-muted-foreground">
           Search starts working as soon as an admin uploads this location&apos;s price list.
         </p>
-      </div>
+      </EmptyState>
     );
   }
 
   if (!query.trim() && !browsing) {
     return (
-      <div className="flex flex-col gap-1.5 px-4 py-14 text-center">
-        <p className="text-[15px] font-medium">Search for a test or profile</p>
-        <p className="text-[13px] text-muted-foreground">
+      <EmptyState icon={SearchIcon}>
+        <p className="text-[15px] font-semibold">Search for a test or profile</p>
+        <p className="max-w-sm text-[13px] leading-relaxed text-muted-foreground">
           Names, codes and the customer&apos;s own words all work — try &ldquo;sugar test&rdquo;. Press{" "}
-          <kbd className="rounded border bg-muted px-1 font-mono text-[0.7rem]">/</kbd> to jump to search.
+          <kbd className="rounded-md border border-border bg-muted px-1.5 py-px font-mono text-[11px] font-semibold">/</kbd> to
+          jump to search.
         </p>
-      </div>
+      </EmptyState>
     );
   }
 
@@ -118,9 +137,9 @@ export function SearchResults({
   // found", which would otherwise flash before the test results land.
   if (totalCount === 0 && anyLoading) {
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         {aiSearching ? (
-          <div className="flex items-center gap-2 px-2 text-[12.5px] text-muted-foreground">
+          <div className="flex items-center gap-2 self-start rounded-full bg-primary/8 px-3 py-1.5 text-xs font-medium text-primary">
             <SparklesIcon className="size-3.5 animate-pulse text-primary" />
             No close match — searching with AI…
           </div>
@@ -132,33 +151,37 @@ export function SearchResults({
 
   const firstError = groups.find((group) => group.testsError)?.testsError ?? null;
   if (firstError) {
-    return <p className="px-2 text-sm text-destructive">{firstError}</p>;
+    return (
+      <p className="rounded-xl border border-destructive/25 bg-destructive/[0.06] px-4 py-3 text-sm font-medium text-destructive">
+        {firstError}
+      </p>
+    );
   }
 
   const didYouMean = groups.find((group) => group.didYouMean)?.didYouMean ?? null;
 
   if (totalCount === 0 && browsing) {
     return (
-      <div className="flex flex-col gap-1.5 px-4 py-14 text-center">
-        <p className="text-[15px] font-medium">
+      <EmptyState icon={SearchXIcon}>
+        <p className="text-[15px] font-semibold">
           No {SERVICE_TYPE_LABELS[groups[0]?.serviceType ?? "in_house"].toLowerCase()} tests or profiles
           {locationName ? ` at ${locationName}` : ""}
         </p>
-      </div>
+      </EmptyState>
     );
   }
 
   if (totalCount === 0) {
     return (
-      <div className="flex flex-col gap-1.5 px-4 py-14 text-center">
-        <p className="text-[15px] font-medium">No exact match found for &ldquo;{query}&rdquo;</p>
+      <EmptyState icon={SearchXIcon}>
+        <p className="text-[15px] font-semibold">No exact match found for &ldquo;{query}&rdquo;</p>
         {didYouMean ? (
           <p className="text-[13.5px]">
             Did you mean{" "}
             <button
               type="button"
               onClick={() => onSuggestion(didYouMean)}
-              className="font-medium text-primary underline-offset-2 hover:underline"
+              className="font-semibold text-primary underline-offset-2 hover:underline"
             >
               {didYouMean}
             </button>
@@ -168,15 +191,15 @@ export function SearchResults({
         <p className="text-[13px] text-muted-foreground">
           Try searching with the test name, abbreviation, or profile name.
         </p>
-      </div>
+      </EmptyState>
     );
   }
 
   const nonEmptyGroups = groups.filter((group) => group.testsLoading || group.tests.length > 0);
 
   return (
-    <div className="flex flex-col">
-      <div className="flex items-center justify-between px-2 pt-1 pb-2">
+    <div className="flex flex-col gap-5">
+      <div className="-mb-2 flex items-center justify-between gap-3 px-1 pt-0.5">
         <span className={resultsTitleClassName}>
           {browsing ? `All ${SERVICE_TYPE_LABELS[groups[0]?.serviceType ?? "in_house"]} · ` : ""}
           {totalCount} {browsing ? "item" : "result"}
@@ -185,13 +208,14 @@ export function SearchResults({
         </span>
         {browsing ? null : (
           <span className="text-[11.5px] text-muted-foreground max-md:hidden">
-            <kbd className="rounded border bg-muted px-1 font-mono text-[0.7rem]">Enter</kbd> adds the top result
+            <kbd className="rounded-md border border-border bg-muted px-1.5 py-px font-mono text-[10.5px] font-semibold">Enter</kbd>{" "}
+            adds the top result
           </span>
         )}
       </div>
       {aiFound ? (
-        <div className="flex items-center gap-1.5 px-2 pb-2 text-[12px] text-muted-foreground">
-          <SparklesIcon className="size-3.5 text-primary" />
+        <div className="-mb-1 flex items-center gap-2 rounded-xl border border-primary/15 bg-primary/[0.05] px-3 py-2 text-xs text-muted-foreground">
+          <SparklesIcon className="size-3.5 shrink-0 text-primary" />
           No close match by name — these were found with AI. Please check before adding.
         </div>
       ) : null}
@@ -200,15 +224,23 @@ export function SearchResults({
           then profiles. In "All", only in-house profiles are listed —
           outsourced ones appear when the Outsourced filter is picked. */}
       {nonEmptyGroups.map((group) => (
-        <div key={`tests-${group.serviceType}`} className="mb-3 flex flex-col">
+        <div key={`tests-${group.serviceType}`} className="flex flex-col gap-2.5">
           {showGroupHeaders ? (
-            <div className="flex items-center gap-2 px-2 pt-1 pb-2 text-[13.5px] font-medium">
+            <div className={groupLabelClassName}>
+              <span
+                aria-hidden
+                className={
+                  group.serviceType === "outsource"
+                    ? "size-1.5 rounded-full bg-[oklch(0.55_0.2_25)] dark:bg-[oklch(0.72_0.17_25)]"
+                    : "size-1.5 rounded-full bg-primary"
+                }
+              />
               {SERVICE_TYPE_LABELS[group.serviceType]} tests
-              <span className="text-xs font-normal text-muted-foreground">{group.tests.length}</span>
+              <span className={groupCountClassName}>{group.tests.length}</span>
             </div>
           ) : null}
           {group.testsLoading ? (
-            <Skeleton className="h-[62px] w-full rounded-xl" />
+            <Skeleton className="h-[72px] w-full rounded-2xl" />
           ) : (
             group.tests.map((result) => (
               <TestResultCard
@@ -226,8 +258,8 @@ export function SearchResults({
 
       {/* Calculated parameters: no price of their own — each adds the tests it's derived from. */}
       {calculated.length > 0 ? (
-        <div className="mb-3 flex flex-col gap-2">
-          <div className="px-2 pt-2 text-[11px] font-semibold tracking-[0.05em] text-muted-foreground uppercase">
+        <div className="flex flex-col gap-2.5">
+          <div className={groupLabelClassName}>
             Calculated parameters · {calculated.length}
           </div>
           {calculated.map((result) => (
@@ -247,7 +279,7 @@ export function SearchResults({
       {/* Then profiles. */}
       {shownProfileGroups.map((group) =>
         group.profilesLoading ? (
-          <Skeleton key={`profiles-${group.serviceType}`} className="mt-1 mb-3 h-[62px] w-full rounded-xl" />
+          <Skeleton key={`profiles-${group.serviceType}`} className="h-[72px] w-full rounded-2xl" />
         ) : group.profiles.length > 0 ? (
           <ProfileSection
             key={`profiles-${group.serviceType}`}
@@ -280,8 +312,8 @@ function ProfileSection({
   onRemove: (profileId: string) => void;
 }) {
   return (
-    <div className="mb-3 flex flex-col gap-2">
-      <div className="px-2 pt-2 text-[11px] font-semibold tracking-[0.05em] text-primary/80 uppercase">{label}</div>
+    <div className="flex flex-col gap-2.5">
+      <div className="px-1 pt-1 pb-0.5 text-[11px] font-semibold tracking-[0.08em] text-primary uppercase">{label}</div>
       {results.map((result) => (
         <PackageResultRow
           key={result.profileId}

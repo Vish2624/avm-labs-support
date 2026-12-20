@@ -98,7 +98,12 @@ function withLinks(tests: Test[], allLinks: TestComponent[]): Test[] {
   }));
 }
 
-/** Every active test in the master catalog, with its links — the candidate set searchTests() ranks against. */
+/**
+ * Every active test in the master catalog, with its links — the candidate set
+ * searchTests() ranks against. A support-only test is active only while its
+ * own switch and the master switch (Admin > Support tests) are both on: the
+ * database keeps tests.active in step with them, so no filter is needed here.
+ */
 export function listActiveTests(): Promise<Test[]> {
   return cachedCatalogRead("tests:active", async () => {
     const supabase = createAdminClient();

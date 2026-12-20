@@ -3,11 +3,14 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { CheckIcon, ChevronDownIcon, ClockIcon, FlaskConicalIcon, PackageIcon, PlusIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useQuote } from "@/components/workspace/quote/quote-provider";
+import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/utils/format-currency";
-import { formatTat } from "@/lib/utils/format-tat";
+import { formatTat, hasTat } from "@/lib/utils/format-tat";
 import { AVAILABILITY_LABELS, AVAILABILITY_BADGE_VARIANT } from "@/lib/constants/availability";
+import { SERVICE_TYPE_LABELS } from "@/lib/constants/service-types";
 import { ProfileDetail } from "./profile-detail";
 import type { ProfileSearchResult, ProfileSuggestion } from "@/types/profile";
 
@@ -51,21 +54,65 @@ export function ProfileResultCard({
     });
   }
 
+  const special = result.serviceType === "outsource";
+
   return (
     <div
-      className="rounded-[14px] border border-transparent px-4 py-3.5 avm-row-in transition-[background,border-color,transform,translate,scale,rotate,box-shadow] duration-300 hover:-translate-y-px hover:border-border hover:bg-card hover:shadow-elevated"
+      className={cn(
+        "rounded-2xl border border-border bg-card p-5 shadow-card avm-row-in transition-[box-shadow,border-color,transform] duration-200 hover:border-primary/25 hover:shadow-lift",
+        expanded && "border-primary/25 shadow-lift"
+      )}
       style={{ animationDelay: `${Math.min(index, 10) * 35}ms` }}
     >
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="flex flex-wrap items-start gap-4">
+        <span
+          aria-hidden
+          className={cn(
+            "grid size-11 shrink-0 place-items-center rounded-xl max-sm:hidden",
+            special
+              ? "bg-[oklch(0.55_0.2_25/0.09)] text-[oklch(0.55_0.2_25)] dark:text-[oklch(0.72_0.17_25)]"
+              : "bg-primary/8 text-primary"
+          )}
+        >
+          <PackageIcon className="size-5" />
+        </span>
+
         <div className="min-w-0 flex-1 basis-60">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[15px] font-semibold">{result.name}</span>
-            <Badge variant={AVAILABILITY_BADGE_VARIANT[result.availability]}>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className={cn(
+                "rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold tracking-wide uppercase",
+                special
+                  ? "bg-[oklch(0.55_0.2_25/0.1)] text-[oklch(0.55_0.2_25)] dark:text-[oklch(0.72_0.17_25)]"
+                  : "bg-primary/10 text-primary"
+              )}
+            >
+              {special ? SERVICE_TYPE_LABELS.outsource : "Profile"}
+            </span>
+            <Badge variant={AVAILABILITY_BADGE_VARIANT[result.availability]} className="rounded-md text-[10.5px] font-semibold tracking-wide">
               {AVAILABILITY_LABELS[result.availability]}
             </Badge>
-            {match ? <Badge variant="secondary">covers {match.matchPercentage}%</Badge> : null}
+            {match ? (
+              <Badge variant="secondary" className="rounded-md text-[10.5px] font-semibold tracking-wide">
+                covers {match.matchPercentage}%
+              </Badge>
+            ) : null}
           </div>
-          <div className="mt-1.5 flex flex-wrap gap-3.5 text-[13.5px] text-muted-foreground">
+          <p className="mt-1.5 text-[15px] leading-snug font-semibold text-foreground md:text-base">{result.name}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <FlaskConicalIcon className="size-3.5" aria-hidden />
+              <span>
+                <span className="font-semibold text-foreground tabular-nums">{result.tests.length}</span> test
+                {result.tests.length === 1 ? "" : "s"} included
+              </span>
+            </span>
+            {hasTat(result.tatText) ? (
+              <span className="inline-flex items-center gap-1.5">
+                <ClockIcon className="size-3.5" aria-hidden />
+                ready in {formatTat(result.tatText)}
+              </span>
+            ) : null}
             {"includedTest" in result && (result.includedTest || result.includedGroup) ? (
               <span>
                 Includes{" "}
@@ -74,40 +121,60 @@ export function ProfileResultCard({
                 </span>
               </span>
             ) : null}
-            <span>{result.tests.length} test{result.tests.length === 1 ? "" : "s"} included</span>
-            <span>ready in {formatTat(result.tatText)}</span>
           </div>
         </div>
-        <span className="text-[15.5px] font-semibold text-primary tabular-nums">{formatCurrency(result.price)}</span>
-        <div className="flex items-center gap-2">
+
+        <div className="flex shrink-0 flex-col items-end text-right max-sm:w-full max-sm:flex-row max-sm:items-baseline max-sm:justify-between">
+          <span className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">Price</span>
+          <span className="text-xl font-bold tracking-tight text-foreground tabular-nums">
+            {formatCurrency(result.price)}
+          </span>
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+        {match ? (
+          <p className="text-xs text-muted-foreground">
+            Covers{" "}
+            <span className="font-semibold text-foreground tabular-nums">
+              {match.matchedCount} of your {match.requestedCount}
+            </span>{" "}
+            requested test
+            {match.requestedCount === 1 ? "" : "s"} · {match.profileTestCount} tests in the package
+          </p>
+        ) : (
+          <span />
+        )}
+        <div className="ml-auto flex items-center gap-2">
           <button
             type="button"
             onClick={() => setExpanded((prev) => !prev)}
-            className="rounded-[10px] px-3 py-2.5 text-[13.5px] font-medium text-muted-foreground transition-colors duration-200 hover:bg-muted hover:text-foreground"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 text-[13.5px] font-semibold text-foreground shadow-card transition-colors duration-200 hover:bg-muted"
           >
             {expanded ? "Hide tests" : "See tests"}
+            <ChevronDownIcon
+              className={cn("size-4 text-muted-foreground transition-transform duration-200", expanded && "rotate-180")}
+              aria-hidden
+            />
           </button>
           {added ? (
-            <span className="rounded-[10px] bg-success/15 px-4 py-2.5 text-[13.5px] font-medium text-success-foreground avm-check">
-              Added ✓
+            <span className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-success/12 px-4 text-[13.5px] font-semibold text-success-foreground ring-1 ring-success/25 avm-check">
+              <CheckIcon className="size-4" strokeWidth={2.5} aria-hidden />
+              Added
             </span>
           ) : (
             <button
               type="button"
               onClick={addToQuote}
-              className="rounded-[10px] bg-primary/10 px-4 py-2.5 text-[13.5px] font-medium text-primary transition-[background,color,transform,translate,scale,rotate] duration-200 hover:scale-[1.03] hover:bg-primary hover:text-primary-foreground active:scale-95"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-[13.5px] font-semibold text-primary-foreground transition-[transform,box-shadow,background] duration-200 hover:-translate-y-px hover:shadow-lift active:translate-y-0"
             >
-              + Add to quote
+              <PlusIcon className="size-4" strokeWidth={2.5} aria-hidden />
+              Add to quote
             </button>
           )}
         </div>
       </div>
-      {match ? (
-        <p className="mt-1.5 text-xs text-muted-foreground">
-          Covers {match.matchedCount} of your {match.requestedCount} requested test
-          {match.requestedCount === 1 ? "" : "s"} · {match.profileTestCount} tests in the package
-        </p>
-      ) : null}
+
       {expanded ? (
         <ProfileDetail
           description={result.description}

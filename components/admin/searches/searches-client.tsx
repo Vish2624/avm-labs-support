@@ -11,6 +11,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TestSelect } from "@/components/admin/test-select";
+import { SearchCheckIcon, SearchXIcon, ShuffleIcon } from "lucide-react";
+import {
+  AdminEmpty,
+  adminCardClass,
+  adminInputClass,
+  adminLabelClass,
+  adminPrimaryButtonClass,
+  adminRowButtonClass,
+  adminTableClass,
+} from "@/components/admin/admin-ui";
+import { cn } from "@/lib/utils";
 import { fetcher } from "@/lib/utils/fetcher";
 import { formatDateTime } from "@/lib/utils/dates";
 import { writeTabToUrl } from "@/lib/utils/url-tab";
@@ -21,6 +32,9 @@ export type SearchesTab = "missed" | "misranked";
 type Tab = SearchesTab;
 
 const SUMMARY_URL = "/api/admin/searches";
+
+const TAB_CLASS =
+  "h-8 flex-none rounded-full px-3.5 text-[13px] font-semibold text-muted-foreground hover:text-foreground data-active:bg-card data-active:text-primary data-active:shadow-card data-active:ring-1 data-active:ring-border dark:data-active:bg-card dark:data-active:text-primary";
 
 // Admin > Missed searches: the search log (use-search-telemetry.ts) as two
 // review lists. Adding an alias is the fix — an entry drops off once an
@@ -83,16 +97,22 @@ export function SearchesClient({ tests, initialTab = "missed" }: { tests: Test[]
   return (
     <div className="flex flex-col gap-4">
       <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
-        <TabsList>
-          <TabsTrigger value="missed">No results ({missed.length})</TabsTrigger>
-          <TabsTrigger value="misranked">Wrong top result ({misranked.length})</TabsTrigger>
+        <TabsList className="h-auto! gap-1 rounded-full bg-muted p-1">
+          <TabsTrigger value="missed" className={TAB_CLASS}>
+            <SearchXIcon /> No results ({missed.length})
+          </TabsTrigger>
+          <TabsTrigger value="misranked" className={TAB_CLASS}>
+            <ShuffleIcon /> Wrong top result ({misranked.length})
+          </TabsTrigger>
         </TabsList>
       </Tabs>
 
       {error ? (
-        <p className="text-sm text-destructive">{(error as Error).message}</p>
+        <p className="rounded-xl border border-destructive/25 bg-destructive/8 px-4 py-3 text-sm font-medium text-destructive">
+          {(error as Error).message}
+        </p>
       ) : isLoading ? (
-        <Skeleton className="h-40 w-full rounded-xl" />
+        <Skeleton className="h-48 w-full rounded-2xl" />
       ) : tab === "missed" ? (
         <MissedTable
           rows={missed}
@@ -119,9 +139,9 @@ export function SearchesClient({ tests, initialTab = "missed" }: { tests: Test[]
       )}
 
       <Dialog open={mapping !== null} onOpenChange={(open) => !open && setMapping(null)}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="gap-5 rounded-[20px] p-5 sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Map &ldquo;{mapping?.query}&rdquo; to a test</DialogTitle>
+            <DialogTitle className="text-lg font-bold tracking-tight">Map &ldquo;{mapping?.query}&rdquo; to a test</DialogTitle>
           </DialogHeader>
           {mapping ? (
             <MapForm
@@ -157,14 +177,18 @@ function MissedTable({
 }) {
   if (rows.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        No missed searches. When an agent searches for something that finds nothing, it shows up here.
-      </p>
+      <div className={adminCardClass}>
+        <AdminEmpty
+          icon={SearchCheckIcon}
+          title="No missed searches."
+          description="When an agent searches for something that finds nothing, it shows up here."
+        />
+      </div>
     );
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border/50 bg-card shadow-xs">
+    <div className={adminTableClass}>
       <Table>
         <TableHeader>
           <TableRow>
@@ -180,9 +204,13 @@ function MissedTable({
             const busy = busyKey === `missed:${row.normalizedQuery}`;
             return (
               <TableRow key={row.normalizedQuery}>
-                <TableCell className="font-medium">{row.query}</TableCell>
-                <TableCell className="text-sm text-muted-foreground">{row.count}</TableCell>
-                <TableCell className="text-sm text-muted-foreground">{formatDateTime(row.lastSeenAt)}</TableCell>
+                <TableCell className="font-semibold">{row.query}</TableCell>
+                <TableCell>
+                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-warning/20 px-2 text-[12px] font-semibold text-warning-foreground tabular-nums">
+                    {row.count}
+                  </span>
+                </TableCell>
+                <TableCell className="text-[13px] text-muted-foreground">{formatDateTime(row.lastSeenAt)}</TableCell>
                 <TableCell className="text-sm">
                   {row.suggestedTestId ? (
                     <>
@@ -195,18 +223,26 @@ function MissedTable({
                     <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
-                <TableCell className="flex justify-end gap-2">
-                  {row.suggestedTestId ? (
-                    <Button size="sm" disabled={busy} onClick={() => onAddSuggested(row)}>
-                      Add alias
+                <TableCell>
+                  <div className="flex justify-end gap-1.5">
+                    {row.suggestedTestId ? (
+                      <Button size="sm" className={adminRowButtonClass} disabled={busy} onClick={() => onAddSuggested(row)}>
+                        Add alias
+                      </Button>
+                    ) : null}
+                    <Button size="sm" variant="outline" className={adminRowButtonClass} disabled={busy} onClick={() => onMap(row)}>
+                      {row.suggestedTestId ? "Other test…" : "Map to test…"}
                     </Button>
-                  ) : null}
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => onMap(row)}>
-                    {row.suggestedTestId ? "Other test…" : "Map to test…"}
-                  </Button>
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => onDismiss(row)}>
-                    Dismiss
-                  </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className={cn(adminRowButtonClass, "text-muted-foreground")}
+                      disabled={busy}
+                      onClick={() => onDismiss(row)}
+                    >
+                      Dismiss
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             );
@@ -232,14 +268,18 @@ function MisrankedTable({
 }) {
   if (rows.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        Nothing here. When agents skip the top result and pick another test, it shows up here.
-      </p>
+      <div className={adminCardClass}>
+        <AdminEmpty
+          icon={SearchCheckIcon}
+          title="Nothing here."
+          description="When agents skip the top result and pick another test, it shows up here."
+        />
+      </div>
     );
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border/50 bg-card shadow-xs">
+    <div className={adminTableClass}>
       <Table>
         <TableHeader>
           <TableRow>
@@ -255,19 +295,27 @@ function MisrankedTable({
             const busy = busyKey === `misranked:${row.normalizedQuery}|${row.testId}`;
             return (
               <TableRow key={`${row.normalizedQuery}|${row.testId}`}>
-                <TableCell className="font-medium">{row.query}</TableCell>
+                <TableCell className="font-semibold">{row.query}</TableCell>
                 <TableCell className="text-sm">{testLabel(row.testId)}</TableCell>
-                <TableCell className="text-sm text-muted-foreground">
-                  {row.count} of {row.totalPicks} picks
+                <TableCell className="text-muted-foreground tabular-nums">
+                  <span className="font-semibold text-foreground">{row.count}</span> of {row.totalPicks} picks
                 </TableCell>
-                <TableCell className="text-sm text-muted-foreground">{formatDateTime(row.lastSeenAt)}</TableCell>
-                <TableCell className="flex justify-end gap-2">
-                  <Button size="sm" disabled={busy} onClick={() => onAddAlias(row)}>
-                    Add alias
-                  </Button>
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => onDismiss(row)}>
-                    Dismiss
-                  </Button>
+                <TableCell className="text-[13px] text-muted-foreground">{formatDateTime(row.lastSeenAt)}</TableCell>
+                <TableCell>
+                  <div className="flex justify-end gap-1.5">
+                    <Button size="sm" className={adminRowButtonClass} disabled={busy} onClick={() => onAddAlias(row)}>
+                      Add alias
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className={cn(adminRowButtonClass, "text-muted-foreground")}
+                      disabled={busy}
+                      onClick={() => onDismiss(row)}
+                    >
+                      Dismiss
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             );
@@ -295,23 +343,32 @@ function MapForm({
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-5 pt-1"
       onSubmit={(event) => {
         event.preventDefault();
         if (canSubmit) onSubmit(alias.trim(), testId);
       }}
     >
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="missed-alias">Alias</Label>
-        <Input id="missed-alias" value={alias} onChange={(event) => setAlias(event.target.value)} />
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="missed-alias" className={adminLabelClass}>
+          Alias
+        </Label>
+        <Input
+          id="missed-alias"
+          className={adminInputClass}
+          value={alias}
+          onChange={(event) => setAlias(event.target.value)}
+        />
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Label>Test</Label>
+      <div className="flex flex-col gap-2">
+        <Label className={adminLabelClass}>Test</Label>
         <TestSelect tests={tests} value={testId} onChange={setTestId} />
       </div>
-      <Button type="submit" disabled={!canSubmit}>
-        Add alias
-      </Button>
+      <div className="-mx-5 -mb-5 flex justify-end rounded-b-[20px] border-t border-border bg-muted/40 px-5 py-4">
+        <Button type="submit" disabled={!canSubmit} className={adminPrimaryButtonClass}>
+          Add alias
+        </Button>
+      </div>
     </form>
   );
 }

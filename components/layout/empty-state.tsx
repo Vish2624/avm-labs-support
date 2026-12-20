@@ -22,14 +22,22 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center gap-2 px-6 py-10 text-center avm-fade-up", className)}>
-      <span className="mb-1 grid size-11 place-items-center rounded-xl bg-muted text-muted-foreground">
-        <Icon className="size-5" aria-hidden />
+    <div className={cn("flex flex-col items-center gap-1.5 px-6 py-12 text-center avm-fade-up", className)}>
+      <span className="mb-2 grid size-12 place-items-center rounded-2xl bg-primary/8 text-primary ring-1 ring-primary/10">
+        <Icon className="size-[22px]" aria-hidden />
       </span>
-      <p className="text-[15px] font-medium text-foreground">{title}</p>
-      {description ? <p className="max-w-sm text-sm text-muted-foreground">{description}</p> : null}
+      <p className="text-[15px] font-semibold text-foreground">{title}</p>
+      {description ? (
+        <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{description}</p>
+      ) : null}
       {action ? (
-        <Link href={action.href} className={cn(buttonVariants({ size: "sm" }), "mt-2")}>
+        <Link
+          href={action.href}
+          className={cn(
+            buttonVariants({ size: "sm" }),
+            "mt-3 h-9 rounded-xl px-4 font-semibold transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-lift"
+          )}
+        >
           {action.label}
         </Link>
       ) : null}

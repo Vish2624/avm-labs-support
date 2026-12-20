@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { adminPrimaryButtonClass } from "@/components/admin/admin-ui";
 
 interface ImportSummary {
   rowCount: number;
@@ -85,10 +86,10 @@ export function AliasImportDialog({
         if (!next) reset();
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="gap-5 rounded-[20px] p-5 sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Import aliases from Excel</DialogTitle>
-          <DialogDescription>
+          <DialogTitle className="text-lg font-bold tracking-tight">Import aliases from Excel</DialogTitle>
+          <DialogDescription className="leading-relaxed">
             The first sheet needs a &ldquo;Test Code&rdquo; column and an &ldquo;Aliases&rdquo; column (comma-separated).
             &ldquo;Short Name&rdquo; is added as an alias too. Only new aliases are added.
           </DialogDescription>
@@ -99,7 +100,7 @@ export function AliasImportDialog({
           accept=".xlsx"
           disabled={busy}
           onChange={(event) => handleFile(event.target.files?.[0] ?? null)}
-          className="text-sm file:mr-3 file:h-9 file:cursor-pointer file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:text-sm file:font-medium file:text-primary"
+          className="w-full cursor-pointer rounded-2xl border-2 border-dashed border-input bg-muted/30 p-4 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 file:mr-3 file:h-10 file:cursor-pointer file:rounded-xl file:border-0 file:bg-primary file:px-4 file:text-[13px] file:font-semibold file:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
         />
 
         {busy && !summary ? <p className="text-sm text-muted-foreground">Reading the file…</p> : null}
@@ -107,30 +108,30 @@ export function AliasImportDialog({
         {summary ? (
           <div className="flex flex-col gap-3 text-sm">
             <div className="flex flex-wrap gap-2 text-[12.5px]">
-              <span className="rounded-full bg-success/15 px-2.5 py-1 font-medium text-success-foreground">
+              <span className="rounded-full bg-success/12 px-3 py-1 font-semibold text-success-foreground">
                 {summary.newAliases} new aliases
               </span>
-              <span className="rounded-full bg-muted px-2.5 py-1">
+              <span className="rounded-full bg-muted px-3 py-1 font-medium">
                 {summary.matchedTests} of {summary.rowCount} tests matched
               </span>
-              <span className="rounded-full bg-muted px-2.5 py-1">{summary.alreadyCovered} already covered</span>
+              <span className="rounded-full bg-muted px-3 py-1 font-medium">{summary.alreadyCovered} already covered</span>
               {summary.unknownCodes.length > 0 ? (
-                <span className="rounded-full bg-warning/25 px-2.5 py-1 text-warning-foreground">
+                <span className="rounded-full bg-warning/20 px-3 py-1 font-medium text-warning-foreground">
                   {summary.unknownCodes.length} unknown test codes skipped
                 </span>
               ) : null}
               {summary.conflicts.length > 0 ? (
-                <span className="rounded-full bg-warning/25 px-2.5 py-1 text-warning-foreground">
+                <span className="rounded-full bg-warning/20 px-3 py-1 font-medium text-warning-foreground">
                   {summary.conflicts.length} skipped — already used by another test
                 </span>
               ) : null}
             </div>
             {summary.sample.length > 0 ? (
-              <div className="max-h-48 overflow-y-auto rounded-lg border border-border">
+              <div className="max-h-48 overflow-y-auto rounded-xl border border-border bg-card shadow-card">
                 {summary.sample.map((row, index) => (
-                  <div key={index} className="flex justify-between gap-3 border-b border-border/60 px-3 py-1.5 last:border-b-0">
+                  <div key={index} className="flex justify-between gap-3 border-b border-border/60 px-3.5 py-2 last:border-b-0">
                     <span className="truncate">{row.alias}</span>
-                    <span className="shrink-0 font-mono text-xs text-muted-foreground">{row.testCode}</span>
+                    <span className="shrink-0 rounded-md bg-primary/8 px-1.5 py-0.5 font-mono text-[11.5px] font-semibold text-primary">{row.testCode}</span>
                   </div>
                 ))}
                 {summary.newAliases > summary.sample.length ? (
@@ -156,7 +157,11 @@ export function AliasImportDialog({
                 {summary.conflicts.length > 15 ? "…" : ""}
               </p>
             ) : null}
-            <Button onClick={handleImport} disabled={busy || summary.newAliases === 0} className="self-end">
+            <Button
+              onClick={handleImport}
+              disabled={busy || summary.newAliases === 0}
+              className={`${adminPrimaryButtonClass} self-end`}
+            >
               {busy ? "Importing…" : `Import ${summary.newAliases} aliases`}
             </Button>
           </div>
