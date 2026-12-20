@@ -35,6 +35,13 @@ export interface GeminiCallOptions {
   parallel?: number;
   /** Read images at high resolution — small print and handwriting in photos and long screenshots. */
   highResImages?: boolean;
+  /**
+   * Give up on the whole call after this long — every key and model — so an
+   * agent is never left waiting while each busy model times out in turn. The
+   * caller's own backup (the rule-based reader, the in-browser image reader)
+   * takes over instead.
+   */
+  deadlineMs?: number;
 }
 
 /**
@@ -143,15 +150,18 @@ export async function geminiGenerate(
 ): Promise<string | null> {
   const keys = await keysFor(role);
   const request: GeminiRequest = { parts, json: options.json ?? false, highResImages: options.highResImages ?? false };
+  const deadline = options.deadlineMs ? AbortSignal.timeout(options.deadlineMs) : undefined;
   const text = options.hedgeAfterMs
-    ? await generateHedged(keys, request, models, FEATURE[role], options.hedgeAfterMs, options.parallel)
-    : await generateInTurn(keys, request, models, FEATURE[role]);
+    ? await generateHedged(keys, request, models, FEATURE[role], options.hedgeAfterMs, options.parallel, deadline)
+    : await generateInTurn(keys, request, models, FEATURE[role], deadline);
   if (text === null && keys.length > 0) {
     recordAppEvent({
       kind: "gemini_unavailable",
       feature: FEATURE[role],
       message: "Gemini didn't answer on any key — the feature used its basic backup",
-      detail: `${keys.length} key(s) × ${models.length} model(s) tried`,
+      detail: deadline?.aborted
+        ? `No answer within ${options.deadlineMs! / 1000}s`
+        : `${keys.length} key(s) × ${models.length} model(s) tried`,
     });
   }
   return text;
@@ -170,16 +180,18 @@ type KeyChoice = {
   own: boolean;
 };
 
-/** Each key in turn, each model in turn — one request at a time. */
+/** Each key in turn, each model in turn — one request at a time, until `deadline`. */
 async function generateInTurn(
   keys: KeyChoice[],
   request: GeminiRequest,
   models: readonly GeminiModelTry[],
-  feature: string
+  feature: string,
+  deadline?: AbortSignal
 ): Promise<string | null> {
   for (const key of keys) {
     for (const model of models) {
-      const text = await attempt(key, model, request, feature);
+      if (deadline?.aborted) return null;
+      const text = await attempt(key, model, request, feature, deadline);
       if (text !== null) return text;
     }
   }
@@ -204,7 +216,8 @@ function generateHedged(
   models: readonly GeminiModelTry[],
   feature: string,
   hedgeAfterMs: number,
-  parallel = models.length
+  parallel = models.length,
+  deadline?: AbortSignal
 ): Promise<string | null> {
   // Every key × model, ordered so consecutive attempts use a different key
   // and alternate models: k1·m1, k2·m2, k3·m1, k4·m2, then the other pairs.
@@ -219,7 +232,7 @@ function generateHedged(
       queue.push({ key, model });
     });
   }
-  if (queue.length === 0) return Promise.resolve(null);
+  if (queue.length === 0 || deadline?.aborted) return Promise.resolve(null);
   const startWith = Math.max(1, Math.min(parallel, queue.length));
   const cancel = new AbortController();
 
@@ -251,6 +264,8 @@ function generateHedged(
       // Still waiting after a while: race the next key too.
       if (next < queue.length) hedgeTimer = setTimeout(launch, hedgeAfterMs);
     };
+    // Out of time: whatever is still in flight is cancelled.
+    deadline?.addEventListener("abort", () => finish(null), { once: true });
     // One request per model (or `parallel`) straight away.
     for (let i = 0; i < startWith; i++) launch();
   });

@@ -3,12 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CheckIcon, ChevronDownIcon, ClockIcon, FlaskConicalIcon, PackageIcon, PlusIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, FlaskConicalIcon, PackageIcon, PlusIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useQuote } from "@/components/workspace/quote/quote-provider";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/utils/format-currency";
-import { formatTat, hasTat } from "@/lib/utils/format-tat";
 import { AVAILABILITY_LABELS, AVAILABILITY_BADGE_VARIANT } from "@/lib/constants/availability";
 import { SERVICE_TYPE_LABELS } from "@/lib/constants/service-types";
 import { ProfileDetail } from "./profile-detail";
@@ -107,12 +106,6 @@ export function ProfileResultCard({
                 {result.tests.length === 1 ? "" : "s"} included
               </span>
             </span>
-            {hasTat(result.tatText) ? (
-              <span className="inline-flex items-center gap-1.5">
-                <ClockIcon className="size-3.5" aria-hidden />
-                ready in {formatTat(result.tatText)}
-              </span>
-            ) : null}
             {"includedTest" in result && (result.includedTest || result.includedGroup) ? (
               <span>
                 Includes{" "}

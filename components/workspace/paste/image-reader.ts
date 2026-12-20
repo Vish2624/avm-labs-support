@@ -204,6 +204,13 @@ async function prepareForUpload(image: Blob): Promise<Blob[]> {
 /** Set once the server says it has no image AI, so later images skip the round trip. */
 let serverReaderMissing = false;
 
+/**
+ * Longest wait for the server's reader, upload included. Its AI gives up at
+ * 45 s; past this the in-browser reader takes over rather than leaving the
+ * agent waiting.
+ */
+const SERVER_READ_TIMEOUT_MS = 70_000;
+
 /** Where the image's tests are priced. */
 export interface ImageReadScope {
   locationId: string;
@@ -224,7 +231,11 @@ async function readWithServer(image: Blob, scope: ImageReadScope): Promise<Image
   form.append("locationId", scope.locationId);
   form.append("serviceType", scope.serviceType);
   try {
-    const response = await fetch("/api/search/read-image", { method: "POST", body: form });
+    const response = await fetch("/api/search/read-image", {
+      method: "POST",
+      body: form,
+      signal: AbortSignal.timeout(SERVER_READ_TIMEOUT_MS),
+    });
     if (response.status === 501) serverReaderMissing = true;
     if (!response.ok) return null;
     const { text, extraction } = (await response.json()) as { text?: unknown; extraction?: Extraction };

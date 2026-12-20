@@ -46,13 +46,15 @@ export async function aiListRequestedTests(
     [{ text: `${INSTRUCTIONS}\n\nLAB LIST:\n${catalogLines.join("\n")}\n\nCUSTOMER MESSAGE:\n${message}` }],
     READER_MODELS,
     "reader",
-    { hedgeAfterMs: HEDGE_AFTER_MS }
+    { hedgeAfterMs: HEDGE_AFTER_MS, deadlineMs: READER_DEADLINE_MS }
   );
   return reply === null ? null : codesAndNotListed(reply);
 }
 
 /** An agent is waiting on the paste tab: race another key if Gemini hasn't answered by then. */
 const HEDGE_AFTER_MS = 3500;
+/** No answer by then (every model busy): the rule-based reader reads the message instead. */
+const READER_DEADLINE_MS = 20_000;
 
 const IMAGE_INSTRUCTIONS = `You help a diagnostic lab's support agent. The image is a doctor's prescription, a lab request form, or a screenshot of a customer's message — printed, typed or handwritten. When there are several images, they are consecutive parts of one tall image, top to bottom, overlapping a little: treat them as one and never list an item twice because it appears in two parts. Below is the lab's list of tests and profiles at this branch, one per line as "CODE | name".
 
@@ -66,6 +68,11 @@ Reply in JSON only: {"items":[{"read":"...","code":"..."}]}. If nothing is asked
 
 /** Image reads are slower than text (and use the stronger models): race another key/model after this long. */
 const IMAGE_HEDGE_AFTER_MS = 7000;
+/**
+ * No answer by then (every model busy): the in-browser reader takes over.
+ * Reads normally take 3-8 s; within the route's 60 s maxDuration.
+ */
+const IMAGE_DEADLINE_MS = 45_000;
 
 /**
  * aiListRequestedTests() for a prescription/message image, in one Gemini
@@ -92,7 +99,7 @@ export async function aiReadImageTests(
     ],
     IMAGE_MODELS,
     "image",
-    { hedgeAfterMs: IMAGE_HEDGE_AFTER_MS, parallel: 2, json: true, highResImages: true }
+    { hedgeAfterMs: IMAGE_HEDGE_AFTER_MS, parallel: 2, json: true, highResImages: true, deadlineMs: IMAGE_DEADLINE_MS }
   );
   if (reply === null) return null;
   const items = imageItems(reply);

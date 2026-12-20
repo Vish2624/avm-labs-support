@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDownIcon, ClockIcon, PackageIcon } from "lucide-react";
+import { ChevronDownIcon, PackageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/utils/format-currency";
-import { formatTat, hasTat } from "@/lib/utils/format-tat";
 import { AvailabilityPill } from "../availability-pill";
 import { AddToggleButton, EXACT_MATCH_ROW_CLASS, ExactMatchTag } from "./test-result-card";
 import { ProfileTestList } from "@/components/profiles/profile-test-list";
@@ -73,12 +72,6 @@ export function PackageResultRow({
                 className={cn("size-3.5 transition-transform duration-200", expanded && "rotate-180")}
               />
             </button>
-            {hasTat(result.tatText) ? (
-              <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                <ClockIcon aria-hidden className="size-3.5 text-muted-foreground/70" />
-                Ready in {formatTat(result.tatText)}
-              </span>
-            ) : null}
             <AvailabilityPill status={result.availability} />
           </div>
         </div>

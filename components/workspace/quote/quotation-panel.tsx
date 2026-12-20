@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { CopyIcon, ReceiptTextIcon, Trash2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -25,8 +25,8 @@ function lineMeta(item: QuotationLineItem): string {
 
 /**
  * The quote's two sections, in order: in-house tests (IST), then outsourced
- * ones (OST, the website's CRL tests and special profiles). Each has its own
- * subtotal; the total is both together.
+ * ones (OST, the website's CRL tests and special profiles), each with its
+ * own amount. The reply lists them the same way, with the grand total.
  */
 const SECTIONS: {
   type: ServiceType;
@@ -34,7 +34,6 @@ const SECTIONS: {
   title: string;
   chip: string;
   header: string;
-  fill: string;
   text: string;
 }[] = [
   {
@@ -43,7 +42,6 @@ const SECTIONS: {
     title: "In-house tests",
     chip: "bg-primary text-primary-foreground",
     header: "bg-primary/[0.05]",
-    fill: "bg-primary",
     text: "text-primary",
   },
   {
@@ -52,46 +50,31 @@ const SECTIONS: {
     title: "Outsourced tests",
     chip: "bg-[oklch(0.55_0.2_25)] text-white dark:bg-[oklch(0.62_0.19_25)]",
     header: "bg-[oklch(0.55_0.2_25/0.06)]",
-    fill: "bg-[oklch(0.55_0.2_25)] dark:bg-[oklch(0.68_0.18_25)]",
     text: "text-[oklch(0.5_0.2_25)] dark:text-[oklch(0.74_0.16_25)]",
   },
 ];
 
 /**
- * Eases a displayed number towards `target` over ~0.55s, so the total
- * counts up/down as tests are added. Display only — always settles on the
- * exact integer amount, and jumps straight there for reduced motion.
+ * The reply as WhatsApp will show it: *text* in bold (the section headings
+ * and the total). What's copied is the plain text, asterisks and all.
  */
-function useCountUp(target: number): number {
-  const [shown, setShown] = useState(target);
-  const shownRef = useRef(target);
-
-  useEffect(() => {
-    const from = shownRef.current;
-    if (from === target) return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let frame = 0;
-    const start = performance.now();
-    const step = (now: number) => {
-      const progress = reduced ? 1 : Math.min(1, (now - start) / 550);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      const value = progress >= 1 ? target : Math.round(from + (target - from) * eased);
-      shownRef.current = value;
-      setShown(value);
-      if (progress < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [target]);
-
-  return shown;
+function WhatsAppText({ text }: { text: string }) {
+  return text.split(/(\*[^*\n]+\*)/g).map((part, index) =>
+    part.length > 2 && part.startsWith("*") && part.endsWith("*") ? (
+      <strong key={index} className="font-semibold">
+        {part.slice(1, -1)}
+      </strong>
+    ) : (
+      part
+    )
+  );
 }
 
 /** Length of a line's slide-out (matches avm-item-out in globals.css). */
 const EXIT_MS = 260;
 
-// The in-progress quote: line items, total, the
-// generated WhatsApp reply and the Copy action.
+// The in-progress quote: line items in their IST / OST sections, the
+// generated WhatsApp reply (with the totals) and the Copy action.
 export function QuotationPanel({
   quotation,
   whatsappReplies,
@@ -146,14 +129,12 @@ export function QuotationPanel({
   const copied = copiedMessage === whatsappMessage;
 
   const flagged = quotation.lineItems.filter((item) => item.availability !== "available");
-  const shownTotal = useCountUp(quotation.total.amount);
   const currency = quotation.total.currency;
   const sections = SECTIONS.map((section) => {
     const items = quotation.lineItems.filter((item) => item.serviceType === section.type);
     return { ...section, items, subtotal: sumMoney(items.map((item) => item.price), currency) };
   }).filter((section) => section.items.length > 0);
-  // The IST / OST split only says something when the quote has both.
-  const split = sections.length > 1;
+  const ksaVat = hasKsaVat(currency);
 
   async function handleCopy() {
     try {
@@ -296,57 +277,19 @@ export function QuotationPanel({
           </p>
         ) : null}
 
-        <div className="mx-7 mt-3.5 flex flex-col gap-3 rounded-[16px] border border-primary/15 bg-gradient-to-br from-primary/[0.08] via-primary/[0.03] to-transparent px-4 py-3.5">
-          <div className="flex items-end justify-between gap-2.5">
-            <div>
-              <p className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">Total amount</p>
-              <p className="mt-0.5 text-[12px] text-muted-foreground">
-                {count} item{count === 1 ? "" : "s"}
-                {split ? " · IST + OST" : ""}
+        {/* No total card here: each section shows its own amount, and the reply below has the grand total. */}
+        {ksaVat || quotation.freeHomeCollection ? (
+          <div className="mx-7 mt-3.5 flex flex-col gap-2 avm-fade-up">
+            {quotation.freeHomeCollection ? (
+              <p className="flex items-center gap-2 text-[12.5px] leading-snug text-success-foreground">
+                <span className="rounded-full bg-success/15 px-2 py-px text-[11.5px] font-semibold">Free home collection</span>
               </p>
-            </div>
-            <span className="text-[26px] leading-none font-semibold tracking-[-0.02em] tabular-nums">
-              {formatCurrency({ amount: shownTotal, currency: quotation.total.currency })}
-            </span>
+            ) : null}
+            {ksaVat ? (
+              <p className="text-[12px] leading-snug text-muted-foreground">{WHATSAPP_TEMPLATES.ksaVat.join(" ")}</p>
+            ) : null}
           </div>
-          {split ? (
-            <>
-              {/* How the total splits between in-house and outsourced. */}
-              <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-                {sections.map((section) => (
-                  <span
-                    key={section.type}
-                    className={cn("h-full rounded-full transition-[width] duration-500", section.fill)}
-                    style={{
-                      width: `${quotation.total.amount > 0 ? (section.subtotal.amount / quotation.total.amount) * 100 : 50}%`,
-                    }}
-                  />
-                ))}
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                {sections.map((section) => (
-                  <div key={section.type} className="rounded-[11px] bg-card/80 px-3 py-2 ring-1 ring-border/70">
-                    <p className="flex items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground">
-                      <span aria-hidden className={cn("size-2 rounded-full", section.fill)} />
-                      {section.label} amount
-                    </p>
-                    <p className="mt-0.5 text-[15px] font-semibold tabular-nums">{formatCurrency(section.subtotal)}</p>
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : null}
-          {hasKsaVat(quotation.total.currency) ? (
-            <p className="text-[12px] leading-snug text-muted-foreground">
-              {WHATSAPP_TEMPLATES.ksaVat.join(" ")}
-            </p>
-          ) : null}
-          {quotation.freeHomeCollection ? (
-            <p className="flex items-center gap-2 text-[12.5px] leading-snug text-success-foreground avm-fade-up">
-              <span className="rounded-full bg-success/15 px-2 py-px text-[11.5px] font-semibold">Free home collection</span>
-            </p>
-          ) : null}
-        </div>
+        ) : null}
 
         <div className="flex flex-col gap-2.5 px-7 pt-5 pb-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -359,7 +302,7 @@ export function QuotationPanel({
                   [
                     { value: "detailed", label: "Detailed", hint: "Every test with its own price" },
                     ...(canSummarize
-                      ? ([{ value: "summary", label: "Summary", hint: "Test names and one overall price" }] as const)
+                      ? ([{ value: "summary", label: "Summary", hint: "Test names by section, with the IST, OST and grand totals" }] as const)
                       : []),
                     { value: "woe", label: "WOE", hint: "For the team: each test's name and code — not for the customer" },
                   ] as const
@@ -412,7 +355,7 @@ export function QuotationPanel({
             </ol>
           ) : (
             <div className="rounded-[4px_18px_18px_18px] bg-bubble px-4 py-3.5 text-[13.5px] leading-relaxed whitespace-pre-wrap text-bubble-foreground shadow-card ring-1 ring-success/15 transition-colors duration-300">
-              {whatsappMessage}
+              <WhatsAppText text={whatsappMessage} />
             </div>
           )}
         </div>

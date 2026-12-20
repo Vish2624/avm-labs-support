@@ -1,5 +1,4 @@
 import { formatCurrency } from "@/lib/utils/format-currency";
-import { formatTat, hasTat } from "@/lib/utils/format-tat";
 import { sumMoney } from "@/lib/pricing/money";
 import { AVAILABILITY_LABELS } from "@/lib/constants/availability";
 import { customerName } from "./customer-labels";
@@ -10,9 +9,9 @@ import type { AiAnswer, AiSuggestion, SampleNeed } from "@/types/ai-assistant";
  * Answers built only from our records for "what sample for CBC, lipid
  * profile and urine?" and "all details of these tests": each item on its
  * own line, then the totals for the whole list — every sample to collect
- * (merged by tube), whether to come fasting, the longest report time and
- * the total price. Sample type (blood/urine), fasting, price and report
- * time are the website's; only the blood tube is general lab practice.
+ * (merged by tube), whether to come fasting and the total price. Sample type
+ * (blood/urine), fasting and price are the website's; only the blood tube is
+ * general lab practice. No report time is ever given.
  */
 
 /** More tests than this in one tube are counted, not named. */
@@ -66,32 +65,6 @@ function fastingLine(items: AiSuggestion[]): string {
 
 const FASTING_SHORT = { yes: "fasting required", recommended: "fasting preferred", no: "no fasting" } as const;
 
-/** "24 hrs" -> 24, "3 days" -> 72; null when the text isn't a plain duration. */
-function tatHours(tat: string): number | null {
-  const text = tat.toLowerCase();
-  if (/same day/.test(text)) return 12;
-  const match = text.match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?\s*(h|hr|hrs|hour|hours|d|day|days|working days?)\b/);
-  if (!match) return null;
-  const amount = Number(match[2] ?? match[1]);
-  return match[3].startsWith("h") ? amount : amount * 24;
-}
-
-/**
- * The longest report time on the list, as written in our records; null when
- * one can't be read. Items with no report time set (a support-only test with
- * none yet) are ignored.
- */
-function longestTat(items: AiSuggestion[]): string | null {
-  let longest: { hours: number; text: string } | null = null;
-  for (const item of items) {
-    if (!hasTat(item.tatText)) continue;
-    const hours = tatHours(item.tatText);
-    if (hours === null) return null;
-    if (!longest || hours > longest.hours) longest = { hours, text: formatTat(item.tatText) };
-  }
-  return longest?.text ?? null;
-}
-
 /**
  * `alternatives`: the items are options for one name ("hair fall profile" ->
  * two profiles), not a list to book together — no totals, no merged samples.
@@ -129,7 +102,7 @@ export function sampleAnswer(
   return { answer: { subject: "sample", verdict: null, text: lines.join("\n") }, reply };
 }
 
-/** "All details for HbA1c, lipid profile, TSH" — price, report time, sample and fasting per item, then the totals. */
+/** "All details for HbA1c, lipid profile, TSH" — price, sample and fasting per item, then the totals. */
 export function detailsAnswer(
   items: AiSuggestion[],
   notFound: string[],
@@ -138,8 +111,6 @@ export function detailsAnswer(
   const perItem = items.map((item) => {
     const parts = [
       formatCurrency(item.price),
-      // An unknown report time (none set yet) is left out.
-      hasTat(item.tatText) ? `report in ${formatTat(item.tatText)}` : null,
       ...(item.kind === "package" ? [`${item.tests.length} tests`] : []),
       // One package needing several tubes: listed under "Samples to collect" instead.
       item.samples.length === 1 || (item.samples.length > 1 && items.length > 1) ? itemSamples(item) : null,
@@ -154,10 +125,6 @@ export function detailsAnswer(
     const currency = items[0].price.currency;
     const sameCurrency = items.every((item) => item.price.currency === currency);
     if (sameCurrency) totals.push(`Total: ${formatCurrency(sumMoney(items.map((item) => item.price), currency))} (${items.length} items)`);
-    const longest = longestTat(items);
-    // "All reports" only when every item has a report time: one without would
-    // be promised a time it doesn't have (the WhatsApp reply's shared line too).
-    if (longest && items.every((item) => hasTat(item.tatText))) totals.push(`All reports ready within ${longest}`);
   }
   const merged = totalSamples(items);
   const lines = [

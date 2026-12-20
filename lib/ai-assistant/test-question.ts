@@ -323,14 +323,14 @@ export function recordsReply(subject: TestQuestionSubject, items: AiSuggestion[]
   const bullets = (render: (item: AiSuggestion) => string) =>
     items.length === 1 ? `${render(items[0])}.` : `\n\n${items.map((item) => `• ${render(item)}`).join("\n")}`;
   const price = (item: AiSuggestion) => formatCurrency(item.price);
-  // Null when no report time is set: left out after a price, "to be confirmed" when it's what was asked.
+  // Only for a question about the report time itself; "to be confirmed" when none is set.
   const ready = (item: AiSuggestion) => (hasTat(item.tatText) ? `report ready in ${formatTat(item.tatText)}` : null);
   const status = (item: AiSuggestion) =>
     item.availability === "available" ? "available" : AVAILABILITY_LABELS[item.availability].toLowerCase();
 
   switch (subject) {
     case "price":
-      return `Hi! ${bullets((item) => `${customerName(item)} – ${price(item)}${ready(item) ? `, ${ready(item)}` : ""}`)}`;
+      return `Hi! ${bullets((item) => `${customerName(item)} – ${price(item)}`)}`;
     case "details":
       return detailsAnswer(items, []).reply;
     case "sample":

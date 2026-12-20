@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { matchScore } from "@/lib/search/matching/fuzzy-match";
 import { normalizeQuery } from "@/lib/search/matching/normalize-query";
 import { queryVariants } from "@/lib/search/matching/query-variants";
+import { namesProfile } from "@/lib/search/matching/names-profile";
 import { searchCatalogTests, type SearchCatalog } from "@/lib/search/catalog/search-catalog";
 import type { SearchTestResult } from "@/types/search";
 
@@ -95,4 +96,31 @@ test("query variants keep the original first and stay bounded", () => {
   assert.equal(variants[0], "i need cbc test");
   assert.ok(variants.includes("hemogram"));
   assert.ok(variants.length <= 8);
+});
+
+test("one word finds every test with that word in its name", () => {
+  // Dummy names: "free" is each free test, not only the first.
+  const tests = [
+    ["FT3", "Free Triiodothyronine"],
+    ["FT4", "Free Thyroxine"],
+    ["FTES", "Free Testosterone"],
+    ["FPSA", "Free PSA"],
+    ["TES", "Testosterone Total"],
+  ].map(([code, officialName]) => ({ id: code, code, officialName, shortName: null }));
+  const base = catalog();
+  const priced = tests.map((t) => ({ ...base.priced[0], testId: t.id, code: t.code, officialName: t.officialName }));
+  const codes = searchCatalogTests("free", { ...base, tests, priced }).map((result) => result.code);
+  assert.deepEqual([...codes].sort(), ["FPSA", "FT3", "FT4", "FTES"]);
+});
+
+test("a profile is named exactly only by its whole name or code, never by one word of it", () => {
+  const free = { name: "Free Thyroid Profile", code: "FTP" };
+  assert.equal(namesProfile("free", free), false);
+  assert.equal(namesProfile("thyroid", free), false);
+  assert.equal(namesProfile("free thyroid", free), true);
+  assert.equal(namesProfile("free thyroid profile", free), true);
+  assert.equal(namesProfile("ftp", free), true);
+  assert.equal(namesProfile("lipid", { name: "Lipid Profile", code: "LIPID" }), true);
+  assert.equal(namesProfile("kidney function", { name: "Kidney Function Test", code: "KFT" }), true);
+  assert.equal(namesProfile("thyroid", { name: "Total Thyroid Profile", code: "TTP" }), false);
 });

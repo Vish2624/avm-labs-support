@@ -8,6 +8,9 @@ import { geminiReaderConfigured } from "@/lib/ai/gemini";
 import { isPackage } from "@/lib/search/matching/is-package-name";
 import { SERVICE_TYPES, isServiceType } from "@/lib/constants/service-types";
 
+/** Time for a slow read: Gemini gives up at 20 s (ai-read-message.ts), then the rule-based reader answers. */
+export const maxDuration = 60;
+
 // Bulk test extraction backing the Support Workspace's "Paste text or image"
 // tab and list-style queries in the search box ("ACCP, ALKP, AMYL, ...").
 // POST, since a pasted message can be far longer than a sane query string.

@@ -11,6 +11,9 @@ const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 /** A tall screenshot comes as overlapping slices (image-reader.ts); more than this is not a real paste. */
 const MAX_SLICES = 8;
 
+/** Time for a slow read: Gemini gives up at 45 s (ai-read-message.ts), well inside this. */
+export const maxDuration = 60;
+
 // Image reader for the Support Workspace's "Paste text or image" tab.
 // One Gemini request (free-tier key, GEMINI_API_KEY_IMAGE; the full Flash
 // models at high image resolution) reads the image — handwriting too — and

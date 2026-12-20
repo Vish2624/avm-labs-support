@@ -5,7 +5,6 @@ import { buildSearchCandidates } from "@/lib/search/matching/build-search-candid
 import { rankResults } from "@/lib/search/matching/rank-results";
 import { aiSearchCatalog } from "@/lib/search/reading/ai-read-message";
 import { formatCurrency } from "@/lib/utils/format-currency";
-import { formatTat, hasTat } from "@/lib/utils/format-tat";
 import { AVAILABILITY_LABELS } from "@/lib/constants/availability";
 import { customerName } from "./customer-labels";
 import { findPriced, listOrder, suggestionKey, toSuggestion, type PricedCatalog, type PricedItem } from "./priced-catalog";
@@ -26,14 +25,13 @@ type AvailabilityResponse = Pick<
   "kind" | "lookupQuery" | "answer" | "reply" | "results" | "engine" | "sources" | "topic" | "intent"
 >;
 
-// An unknown report time (none set yet) is left out: "Vitamin D – 78.10 SAR".
-const priceLine = (item: PricedItem) =>
-  `${customerName(item)} – ${formatCurrency(item.price)}${hasTat(item.tatText) ? `, report ready in ${formatTat(item.tatText)}` : ""}`;
+// The price only, never a report time: "Vitamin D – 78.10 SAR".
+const priceLine = (item: PricedItem) => `${customerName(item)} – ${formatCurrency(item.price)}`;
 
 /**
  * "Is vitamin D available?" / "do you have vitamin K test?" — answered only
  * from our own records:
- * - available: one clear answer with its price and report time;
+ * - available: one clear answer with its price;
  * - not in our list here, or currently unavailable: says the exact test
  *   isn't available, then recommends the closest matching tests we do offer
  *   (by fuzzy search first, Gemini only if that finds nothing).

@@ -1,7 +1,7 @@
 import { formatCurrency } from "@/lib/utils/format-currency";
-import { formatTat, hasTat } from "@/lib/utils/format-tat";
-import { parseTatHours } from "@/lib/utils/parse-tat-hours";
+import { sumMoney } from "@/lib/pricing/money";
 import { AVAILABILITY_LABELS } from "@/lib/constants/availability";
+import type { ServiceType } from "@/lib/constants/service-types";
 import { WHATSAPP_TEMPLATES } from "./templates";
 import type { Quotation, QuotationLineItem } from "@/types/quotation";
 
@@ -23,40 +23,43 @@ function describePackageContents(item: QuotationLineItem): string | null {
   return `${count} (${item.tests.map((test) => test.officialName).join(", ")})`;
 }
 
-/** The shortest report time promised to a customer, however fast the test itself is. */
-const MIN_CUSTOMER_TAT_HOURS = 12;
-
-/**
- * A TAT as the customer is told it: never under 12 hrs, up to 24 in hours,
- * beyond that in whole days ("4 hrs" -> "12 hrs", "48 hrs" -> "2 days",
- * "72 hrs" -> "3 days"). Text that can't be read as a duration is passed
- * through as stored rather than guessed at.
- */
-export function customerTat(tatText: string): string {
-  const hours = parseTatHours(tatText);
-  if (hours === null) return formatTat(tatText);
-  if (hours <= 24) return `${Math.max(hours, MIN_CUSTOMER_TAT_HOURS)} hrs`;
-  const days = Math.ceil(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"}`;
-}
-
 /** Saudi prices (SAR — Riyadh, Khobar) carry the 15% VAT note for non-citizens. */
 export function hasKsaVat(currency: string): boolean {
   return currency === "SAR";
 }
 
 /**
- * - detailed: every test with its own price, then the total
- * - summary: the test names and one overall price, offering the breakup on request
+ * The reply's sections, in order — the same two the quotation shows:
+ * in-house tests (IST) first, then outsourced ones (OST, the website's CRL
+ * tests and special profiles).
+ */
+const REPLY_SECTIONS: { type: ServiceType; label: string; heading: string }[] = [
+  { type: "in_house", label: "IST", heading: "IST (In-house tests)" },
+  { type: "outsource", label: "OST", heading: "OST (Outsourced tests)" },
+];
+
+/**
+ * - detailed: every test with its own price, by section, then the totals
+ * - summary: the test names by section and the totals, offering the breakup on request
  * - woe: for the team, never the customer — each item's name and code, nothing else
  */
 export type ReplyStyle = "detailed" | "summary" | "woe";
+
+/** "On request" and the like — "Available" is the unremarkable default, never worth saying. */
+function availabilityNote(item: QuotationLineItem): string | null {
+  return item.availability === "available" ? null : AVAILABILITY_LABELS[item.availability];
+}
 
 /**
  * Format a quotation's verified DB fields into a copy-ready WhatsApp
  * message. Every value comes from the quotation's line items — themselves
  * built only from searchTests()/findMatchingProfiles() results — so nothing
  * here is generated or guessed.
+ *
+ * The tests are in two sections, IST then OST, each numbered from 1. With
+ * both on the quote each section ends with its own total and the reply with
+ * the grand total; with one, there's just the total. The reply never gives
+ * a report time (TAT).
  */
 export function generateWhatsAppResponse(quotation: Quotation, style: ReplyStyle = "detailed"): string {
   if (quotation.lineItems.length === 0) {
@@ -67,86 +70,46 @@ export function generateWhatsAppResponse(quotation: Quotation, style: ReplyStyle
     return quotation.lineItems.map((item, index) => WHATSAPP_TEMPLATES.woeLine(index + 1, item.name, item.code)).join("\n");
   }
 
-  // An item with no TAT (a support-only test nobody has set one for) takes
-  // no part in this and is never shown one. With such an item on the quote
-  // there's no shared line either — the slowest report time isn't known —
-  // only a per-line TAT on the items that have one.
-  const allTimed = quotation.lineItems.every((item) => hasTat(item.tatText));
-  const tatTexts = quotation.lineItems.map((item) => formatTat(item.tatText));
-  const uniqueTats = Array.from(new Set(tatTexts));
+  const currency = quotation.total.currency;
+  const sections = REPLY_SECTIONS.map((section) => {
+    const items = quotation.lineItems.filter((item) => item.serviceType === section.type);
+    return { ...section, items, total: sumMoney(items.map((item) => item.price), currency) };
+  }).filter((section) => section.items.length > 0);
+  // A section's own total only says something when the quote has both.
+  const split = sections.length > 1;
 
-  // Repeating an identical TAT on every line is just noise, and when TATs
-  // differ, the customer only needs the slowest one — the whole quotation
-  // isn't ready until that test is. Fall back to a per-line TAT only when
-  // values differ AND can't be confidently compared (unrecognized
-  // free-text format): we never guess at an ordering we can't support.
-  let sharedTat: string | null = null;
-  if (allTimed && uniqueTats.length === 1) {
-    sharedTat = customerTat(uniqueTats[0]);
-  } else if (allTimed) {
-    const parsedHours = tatTexts.map(parseTatHours);
-    if (parsedHours.every((hours): hours is number => hours !== null)) {
-      const slowestIndex = parsedHours.indexOf(Math.max(...parsedHours));
-      sharedTat = customerTat(tatTexts[slowestIndex]);
-    }
-  }
-  /** An item's own TAT on its line: only without a shared one, and only when it has one. */
-  const lineTat = (item: QuotationLineItem) => (sharedTat || !hasTat(item.tatText) ? null : customerTat(item.tatText));
-
-  const homeCollectionLines = quotation.freeHomeCollection ? [WHATSAPP_TEMPLATES.freeHomeCollection] : [];
-  // Riyadh and Khobar — the Saudi branches, priced in SAR.
-  const vatLines = hasKsaVat(quotation.total.currency) ? ["", ...WHATSAPP_TEMPLATES.ksaVat] : [];
-
-  if (style === "summary") {
-    // Names only; a TAT that can't be summarized (differing free-text
-    // formats, or one unknown) goes next to each name that has one rather
-    // than being guessed at.
-    const names = quotation.lineItems.map((item, index) => {
-      const tat = lineTat(item);
-      return WHATSAPP_TEMPLATES.summaryLine(
-        index + 1,
-        tat ? `${item.name} — report within ${tat}` : item.name,
-        item.availability === "available" ? null : AVAILABILITY_LABELS[item.availability]
-      );
-    });
-    return [
-      WHATSAPP_TEMPLATES.intro(quotation.customerName?.trim() || null),
-      "",
-      ...names,
-      "",
-      ...(sharedTat ? [WHATSAPP_TEMPLATES.tat(sharedTat)] : []),
-      WHATSAPP_TEMPLATES.total(formatCurrency(quotation.total)),
-      ...homeCollectionLines,
-      ...vatLines,
-      "",
-      WHATSAPP_TEMPLATES.breakupOffer,
-      WHATSAPP_TEMPLATES.outro,
-    ].join("\n");
-  }
-
-  const lines = quotation.lineItems.map((item, index) =>
-    WHATSAPP_TEMPLATES.lineItem(
-      index + 1,
-      item.name,
-      formatCurrency(item.price),
-      lineTat(item),
-      // "Available" is the unremarkable default — only worth telling the
-      // customer when a test isn't.
-      item.availability === "available" ? null : AVAILABILITY_LABELS[item.availability],
-      describePackageContents(item)
-    )
+  const sectionBlocks = sections.map((section) =>
+    [
+      WHATSAPP_TEMPLATES.sectionHeading(section.heading),
+      ...section.items.map((item, index) =>
+        style === "summary"
+          ? WHATSAPP_TEMPLATES.summaryLine(index + 1, item.name, availabilityNote(item))
+          : WHATSAPP_TEMPLATES.lineItem(
+              index + 1,
+              item.name,
+              formatCurrency(item.price),
+              availabilityNote(item),
+              describePackageContents(item)
+            )
+      ),
+      ...(split ? [WHATSAPP_TEMPLATES.sectionTotal(section.label, formatCurrency(section.total))] : []),
+    ].join("\n")
   );
+
+  const total = formatCurrency(quotation.total);
+  // Riyadh and Khobar — the Saudi branches, priced in SAR.
+  const vatLines = hasKsaVat(currency) ? ["", ...WHATSAPP_TEMPLATES.ksaVat] : [];
 
   return [
     WHATSAPP_TEMPLATES.intro(quotation.customerName?.trim() || null),
     "",
-    ...lines,
+    sectionBlocks.join("\n\n"),
     "",
-    ...(sharedTat ? [WHATSAPP_TEMPLATES.tat(sharedTat), ""] : []),
-    WHATSAPP_TEMPLATES.total(formatCurrency(quotation.total)),
-    ...homeCollectionLines,
+    split ? WHATSAPP_TEMPLATES.grandTotal(total) : WHATSAPP_TEMPLATES.total(total),
+    ...(quotation.freeHomeCollection ? [WHATSAPP_TEMPLATES.freeHomeCollection] : []),
     ...vatLines,
     "",
+    ...(style === "summary" ? [WHATSAPP_TEMPLATES.breakupOffer] : []),
     WHATSAPP_TEMPLATES.outro,
   ].join("\n");
 }

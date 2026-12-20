@@ -181,10 +181,11 @@ export function WorkspaceClient({
     }
   }
 
-  function handleAddMany(results: SearchTestResult[]) {
+  // `note`: what's still to check after adding them ("Still to check below: 2 profiles").
+  function handleAddMany(results: SearchTestResult[], note?: string) {
     if (results.length === 0) return;
     addLineItems(results.map(toTestLine));
-    toast.success(`${results.length} test${results.length === 1 ? "" : "s"} added`);
+    toast.success(`${results.length} test${results.length === 1 ? "" : "s"} added`, note ? { description: note } : undefined);
   }
 
   const removeTest = (testId: string) => removeLineItem({ kind: "test", testId });

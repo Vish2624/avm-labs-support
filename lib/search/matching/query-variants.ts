@@ -20,7 +20,7 @@ const CONVERSATIONAL_WORDS = new Set([
 
 // Words that describe a bundle rather than name one — matched away when
 // searching package names ("thyroid profile" -> Total Thyroid, Thyro 5).
-const BUNDLE_WORDS = new Set([
+export const BUNDLE_WORDS = new Set([
   "profile", "profiles", "package", "packages", "panel", "panels", "pack", "combo",
   // Common typos of the above.
   "profle", "profil", "prfile", "proflie", "pofile", "pakage", "packge", "pacakge", "pakcage", "packag", "panal",

@@ -162,9 +162,8 @@ const notFoundLine = (names: string[]) =>
 const allOf = (count: number) => (count === 2 ? "both" : `all ${count}`);
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-// An unknown report time (none set yet) is left out: just the price.
-const priceTat = (item: { price: PricedItem["price"]; tatText: string }) =>
-  `${formatCurrency(item.price)}${hasTat(item.tatText) ? `, report in ${formatTat(item.tatText)}` : ""}`;
+// Just the price — a list of options never gives a report time.
+const priceText = (item: { price: PricedItem["price"] }) => formatCurrency(item.price);
 
 /**
  * "Give me a profile with CBC, TSH, Vit D and HbA1c": every priced profile
@@ -236,7 +235,7 @@ export function findProfilesFor(
       const label = option === exact ? (picks.length > 1 ? "Exact match" : "Exact match · cheapest") : "Cheapest";
       const extra = option.extras > 0 ? ` (+${option.extras} more test${option.extras === 1 ? "" : "s"})` : " (only these tests)";
       addProfile(option, `${label} — includes ${allOf(requested.length)} tests${extra}`);
-      return `• ${label}: ${customerName(option.profile)} – ${priceTat(option.profile)}${extra}`;
+      return `• ${label}: ${customerName(option.profile)} – ${priceText(option.profile)}${extra}`;
     });
     // Bought one by one may still be cheaper than any profile holding them.
     const cheaperAlone = individualTotal && allSoldAlone && individualTotal.amount < cheapest.profile.price.amount;
@@ -256,13 +255,13 @@ export function findProfilesFor(
     const reply = [
       `Hi! ${picks.length > 1 ? "These packages include" : "This package includes"} all the tests you asked for:`,
       "",
-      ...picks.map((option) => `• ${customerName(option.profile)} – ${priceTat(option.profile)}`),
+      ...picks.map((option) => `• ${customerName(option.profile)} – ${priceText(option.profile)}`),
       ...(cheaperAlone
         ? [
             "",
             `If you only need these ${requested.length} tests, booking them individually is cheaper:`,
             "",
-            ...singleTests.flatMap(({ priced }) => (priced ? [`• ${customerName(priced)} – ${priceTat(priced)}`] : [])),
+            ...singleTests.flatMap(({ priced }) => (priced ? [`• ${customerName(priced)} – ${priceText(priced)}`] : [])),
             "",
             `Total: ${formatCurrency(individualTotal)}`,
           ]
@@ -287,7 +286,7 @@ export function findProfilesFor(
       const priced = single(test);
       if (priced) addTest(priced, `Not in ${option.profile.name} — book separately`);
       return priced
-        ? `   – ${customerName(priced)} separately: ${priceTat(priced)}`
+        ? `   – ${customerName(priced)} separately: ${priceText(priced)}`
         : `   – ${test.name}: not offered individually here`;
     });
 
@@ -296,7 +295,7 @@ export function findProfilesFor(
       const label = index === 0 ? "Covers the most tests" : "Cheapest overall";
       addProfile(option, `${label} — includes ${option.covered.length} of ${requested.length} tests`);
       return [
-        `• ${label}: ${option.profile.name} – ${priceTat(option.profile)}`,
+        `• ${label}: ${option.profile.name} – ${priceText(option.profile)}`,
         `   Includes: ${option.covered.map((test) => test.name).join(", ")}`,
         `   Not included: ${option.missing.map((test) => test.name).join(", ")}`,
         ...missingLines(option),
@@ -315,11 +314,11 @@ export function findProfilesFor(
     const reply = [
       `Hi! We don't have a single package with all of these tests. The best option:`,
       "",
-      `• ${customerName(best.profile)} – ${priceTat(best.profile)}`,
+      `• ${customerName(best.profile)} – ${priceText(best.profile)}`,
       ...best.missing.map((test) => {
         const priced = single(test);
         return priced
-          ? `• ${customerName(priced)} (not in the package) – ${priceTat(priced)}`
+          ? `• ${customerName(priced)} (not in the package) – ${priceText(priced)}`
           : `• ${test.name} – not included in the package`;
       }),
       "",
@@ -332,7 +331,7 @@ export function findProfilesFor(
   // No profile holds even two of them: each test on its own.
   const testLines = singleTests.map(({ test, priced }) => {
     if (priced) addTest(priced, "Not in any profile together — book individually");
-    return priced ? `• ${customerName(priced)} – ${priceTat(priced)}` : `• ${test.name} – not offered individually here`;
+    return priced ? `• ${customerName(priced)} – ${priceText(priced)}` : `• ${test.name} – not offered individually here`;
   });
   const text = [
     `None of our profiles include these tests together (${topic}). Individually:`,

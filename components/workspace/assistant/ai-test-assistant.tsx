@@ -6,7 +6,6 @@ import { CopyIcon, ExternalLinkIcon, InfoIcon, SearchIcon, SparklesIcon, Triangl
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { formatTat, hasTat } from "@/lib/utils/format-tat";
 import { formatCurrency } from "@/lib/utils/format-currency";
 import { AvailabilityPill } from "../availability-pill";
 import type { ServiceTypeFilter } from "@/lib/constants/service-types";
@@ -333,8 +332,8 @@ function AnswerCard({ answer }: { answer: AiAnswer }) {
   );
 }
 
-// One suggestion: name, code, price here, why it's relevant, TAT,
-// availability and fasting. The whole row toggles its checkbox.
+// One suggestion: name, code, price here, why it's relevant, availability,
+// sample and fasting (never a report time). The whole row toggles its checkbox.
 function SuggestionRow({
   item,
   checked,
@@ -383,7 +382,6 @@ function SuggestionRow({
         </div>
         <span className="text-[13px] leading-relaxed text-foreground/80">{item.reason}</span>
         <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12.5px] text-muted-foreground">
-          {hasTat(item.tatText) ? <span className="whitespace-nowrap">Ready in {formatTat(item.tatText)}</span> : null}
           <AvailabilityPill status={item.availability} />
           <SamplePill item={item} />
           {item.fasting ? <FastingPill fasting={item.fasting} /> : null}

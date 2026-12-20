@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRightIcon, ClockIcon, PackageIcon, SparklesIcon } from "lucide-react";
+import { ChevronRightIcon, PackageIcon, SparklesIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { ProfileTestList } from "@/components/profiles/profile-test-list";
 import { formatCurrency } from "@/lib/utils/format-currency";
-import { formatTat, hasTat } from "@/lib/utils/format-tat";
 import type { ProfileSuggestion } from "@/types/profile";
 import type { QuotationLineItem } from "@/types/quotation";
 
@@ -195,17 +194,7 @@ export function PackageSuggestions({
                         {pitch && <span className={labelChipClassName}>{pitch.label}</span>}
                       </div>
                       {pitch && <p className="mt-0.5 text-[13px] font-medium">{pitch.headline}</p>}
-                      {pitch || hasTat(suggestion.tatText) ? (
-                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                          {pitch ? `${pitch.detail} ` : ""}
-                          {hasTat(suggestion.tatText) ? (
-                            <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                              <ClockIcon aria-hidden className="size-3 text-muted-foreground/70" />
-                              Ready in {formatTat(suggestion.tatText)}.
-                            </span>
-                          ) : null}
-                        </p>
-                      ) : null}
+                      {pitch ? <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{pitch.detail}</p> : null}
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       <span className="text-base font-bold tracking-tight whitespace-nowrap text-primary tabular-nums">{formatCurrency(suggestion.price)}</span>

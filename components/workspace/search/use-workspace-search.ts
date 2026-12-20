@@ -8,6 +8,7 @@ import {
   searchCatalogTests,
   type SearchCatalog,
 } from "@/lib/search/catalog/search-catalog";
+import { namesProfile } from "@/lib/search/matching/names-profile";
 import { fetcher } from "@/lib/utils/fetcher";
 import { SERVICE_TYPES, type ServiceType, type ServiceTypeFilter } from "@/lib/constants/service-types";
 import type { CalculatedSearchResult, SearchTestResult } from "@/types/search";
@@ -191,8 +192,11 @@ export function useWorkspaceSearch({
   const exactGroups = new Set(
     rawCalculated.filter((result) => result.exact && result.kind === "group").map((result) => compact(result.officialName))
   );
+  // A profile is an exact match only when the search names it in full (or by
+  // its code) — one word of its name isn't: "free" lists every free test, not
+  // just the Free Thyroid Profile.
   const isExactProfile = (result: ProfileSearchResult) =>
-    (result.nameScore ?? 0) >= EXACT_PROFILE_SCORE ||
+    ((result.nameScore ?? 0) >= EXACT_PROFILE_SCORE && namesProfile(trimmedQuery, result)) ||
     (Boolean(result.includedGroup) && exactGroups.has(compact(result.includedGroup!)));
   const rawGroups = activeServiceTypes.map((type) => groupDataByType[type]);
   const exactMatch =

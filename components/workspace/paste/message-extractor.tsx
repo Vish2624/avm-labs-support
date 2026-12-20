@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CircleAlertIcon, ClipboardPasteIcon, PlusIcon, SearchXIcon, SparklesIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,6 +29,11 @@ export interface Extraction {
 }
 
 const EMPTY_EXTRACTION: Extraction = { detected: [], packages: [], notOffered: [], unmatched: [], calculated: [] };
+
+/** The parts of a read the agent still chooses from after "Add all", top to bottom. */
+type CheckSection = "calculated" | "profiles" | "packages" | "ai";
+
+const plural = (count: number, noun: string) => (count === 1 ? noun : noun.endsWith("ch") ? `${noun}es` : `${noun}s`);
 
 /** A calculated parameter counts as found when it can be ordered here (its tests, or its profile). */
 const calculatedFound = (calculated: CalculatedSearchResult[] = []) => calculated.filter(calculatedIsOrderable).length;
@@ -306,7 +311,8 @@ export function MessageExtractionResults({
   addedTestIds: Set<string>;
   onAdd: (result: SearchTestResult) => void;
   onRemove: (testId: string) => void;
-  onAddMany: (results: SearchTestResult[]) => void;
+  /** `note`: what's still to check after adding them, for the "added" notification. */
+  onAddMany: (results: SearchTestResult[], note?: string) => void;
   addedProfileIds: Set<string>;
   onAddPackage: (result: ProfileSearchResult) => void;
   onRemovePackage: (profileId: string) => void;
@@ -329,6 +335,74 @@ export function MessageExtractionResults({
   ).length;
   const requested = detected.length + packageNames.length + notOffered.length + unmatched.length + calculated.length;
   const notAvailableCount = requested - available.length - availablePackages - aiFound - calculatedFound(calculated);
+  const profileGroups = packageNames.filter(({ results }) => !isPackage(results[0]));
+  const packageGroups = packageNames.filter(({ results }) => isPackage(results[0]));
+
+  // "Add all" adds the tests only. What's left for the agent to choose — a
+  // calculated parameter's tests, a profile or package, an AI match — is
+  // scrolled into view and lit up, so it isn't missed further down the list.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [highlighted, setHighlighted] = useState<CheckSection | null>(null);
+  useEffect(() => {
+    if (!highlighted) return;
+    const timeout = setTimeout(() => setHighlighted(null), 2200);
+    return () => clearTimeout(timeout);
+  }, [highlighted]);
+
+  // What's still to choose once Add all has added `newAvailable`.
+  const coveredTestIds = new Set([...addedTestIds, ...inQuotedProfiles, ...newAvailable.map((result) => result.testId)]);
+  const groupsToChoose = (groups: typeof packageNames) =>
+    groups.filter(
+      ({ results }) =>
+        results.some((result) => result.availability === "available") &&
+        !results.some((result) => addedProfileIds.has(result.profileId))
+    ).length;
+  const toCheck: { section: CheckSection; count: number; noun: string }[] = [
+    {
+      section: "calculated" as const,
+      count: calculated.filter(
+        (result) =>
+          calculatedIsOrderable(result) &&
+          (result.viaProfile
+            ? !addedProfileIds.has(result.viaProfile.profileId)
+            : result.sources.some((source) => !coveredTestIds.has(source.testId)))
+      ).length,
+      noun: "calculated parameter",
+    },
+    { section: "profiles" as const, count: groupsToChoose(profileGroups), noun: "profile" },
+    { section: "packages" as const, count: groupsToChoose(packageGroups), noun: "package" },
+    {
+      section: "ai" as const,
+      count: (ai?.matches ?? []).filter(({ item }) =>
+        item.kind === "test"
+          ? item.result.availability === "available" && !coveredTestIds.has(item.result.testId)
+          : item.result.availability === "available" && !addedProfileIds.has(item.result.profileId)
+      ).length,
+      noun: "AI match",
+    },
+  ].filter(({ count }) => count > 0);
+
+  function addAll() {
+    const note =
+      toCheck.length > 0
+        ? `Still to check below: ${toCheck.map(({ count, noun }) => `${count} ${plural(count, noun)}`).join(", ")}`
+        : undefined;
+    onAddMany(newAvailable, note);
+    const first = toCheck[0];
+    const target = first ? rootRef.current?.querySelector<HTMLElement>(`[data-check-section="${first.section}"]`) : null;
+    if (!first || !target) return;
+    // After the cards have shown "Added", so the scroll lands where it should.
+    requestAnimationFrame(() => {
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+      setHighlighted(first.section);
+    });
+  }
+  const sectionHighlight = (section: CheckSection) =>
+    cn(
+      "scroll-mt-3 rounded-2xl transition-[box-shadow,background-color] duration-500",
+      highlighted === section && "bg-primary/[0.04] ring-2 ring-primary/45 ring-offset-4 ring-offset-card"
+    );
 
   if (readingImage || (loading && requested === 0)) {
     return (
@@ -363,7 +437,7 @@ export function MessageExtractionResults({
   }
 
   return (
-    <div className="flex flex-col">
+    <div ref={rootRef} className="flex flex-col">
       <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-border bg-muted/50 px-3.5 py-2.5">
         <span className="flex flex-wrap items-center gap-1.5 text-[12.5px] font-medium text-muted-foreground">
           <span className="rounded-full bg-card px-2.5 py-0.5 text-foreground tabular-nums ring-1 ring-border">
@@ -381,7 +455,7 @@ export function MessageExtractionResults({
         {newAvailable.length > 1 ? (
           <button
             type="button"
-            onClick={() => onAddMany(newAvailable)}
+            onClick={addAll}
             className="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-[12.5px] font-semibold text-primary-foreground shadow-card transition-[translate,box-shadow] duration-200 hover:-translate-y-px hover:shadow-lift"
           >
             <PlusIcon className="size-3.5" />
@@ -402,7 +476,7 @@ export function MessageExtractionResults({
       ))}
       {/* Calculated parameters asked for: each adds the tests it's derived from. */}
       {calculated.length > 0 ? (
-        <div className="mt-4 flex flex-col gap-2">
+        <div data-check-section="calculated" className={cn("mt-4 flex flex-col gap-2", sectionHighlight("calculated"))}>
           <SectionLabel tone="muted" label="Calculated parameters" count={calculated.length} />
           {calculated.map((result) => (
             <CalculatedResultCard
@@ -418,11 +492,11 @@ export function MessageExtractionResults({
       ) : null}
       {/* Then profiles, and packages last. */}
       {[
-        { label: "Profiles", named: packageNames.filter(({ results }) => !isPackage(results[0])) },
-        { label: "Packages", named: packageNames.filter(({ results }) => isPackage(results[0])) },
-      ].map(({ label, named }) =>
+        { label: "Profiles", section: "profiles" as const, named: profileGroups },
+        { label: "Packages", section: "packages" as const, named: packageGroups },
+      ].map(({ label, section, named }) =>
         named.length > 0 ? (
-          <div key={label} className="mt-4 flex flex-col gap-2">
+          <div key={label} data-check-section={section} className={cn("mt-4 flex flex-col gap-2", sectionHighlight(section))}>
             <SectionLabel tone="primary" label={label} count={named.length} />
             {named.map(({ token, results }) => (
               <div key={token} className="flex flex-col gap-1.5">
@@ -446,6 +520,7 @@ export function MessageExtractionResults({
       )}
       {ai && (ai.loading || ai.matches.length > 0) ? (
         <AiMessageMatches
+          className={sectionHighlight("ai")}
           ai={ai}
           addedTestIds={addedTestIds}
           addedProfileIds={addedProfileIds}
@@ -471,6 +546,7 @@ export function MessageExtractionResults({
 // by the free in-browser AI. Each is shown with the words the customer used
 // and is never added automatically: the agent confirms with + Add.
 function AiMessageMatches({
+  className,
   ai,
   addedTestIds,
   addedProfileIds,
@@ -479,6 +555,7 @@ function AiMessageMatches({
   onAddPackage,
   onRemovePackage,
 }: {
+  className?: string;
   ai: MessageAiState;
   addedTestIds: Set<string>;
   addedProfileIds: Set<string>;
@@ -488,7 +565,13 @@ function AiMessageMatches({
   onRemovePackage: (profileId: string) => void;
 }) {
   return (
-    <div className="mt-4 flex flex-col gap-2 rounded-2xl border border-primary/15 bg-primary/[0.04] p-2.5 dark:bg-primary/[0.07]">
+    <div
+      data-check-section="ai"
+      className={cn(
+        "mt-4 flex flex-col gap-2 rounded-2xl border border-primary/15 bg-primary/[0.04] p-2.5 dark:bg-primary/[0.07]",
+        className
+      )}
+    >
       <div className="flex items-center gap-2 px-1.5 pt-0.5 pb-0.5 text-[11px] font-semibold tracking-[0.08em] text-primary uppercase">
         <span className="grid size-6 place-items-center rounded-lg bg-card shadow-card">
           <SparklesIcon className={ai.loading ? "size-3.5 animate-pulse" : "size-3.5"} />
