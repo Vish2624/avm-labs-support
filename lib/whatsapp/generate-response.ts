@@ -9,6 +9,12 @@ import type { Quotation, QuotationLineItem } from "@/types/quotation";
 // of text — the count alone is enough, and the agent can list them on request.
 const MAX_NAMED_PACKAGE_TESTS = 6;
 
+// A test asked for through its parameters ("MCV, hematocrit, hemoglobin")
+// says which of them it includes, so the customer sees where each one is.
+function describeTestParameters(item: QuotationLineItem): string | null {
+  return item.kind === "test" && item.includedParameters?.length ? item.includedParameters.join(", ") : null;
+}
+
 // The count is the one the website shows for the profile ("66 parameters";
 // a special profile's "24 tests"), so the customer sees the same number in
 // both places. A quote saved before sizes were sent falls back to its tests.
@@ -83,13 +89,13 @@ export function generateWhatsAppResponse(quotation: Quotation, style: ReplyStyle
       WHATSAPP_TEMPLATES.sectionHeading(section.heading),
       ...section.items.map((item, index) =>
         style === "summary"
-          ? WHATSAPP_TEMPLATES.summaryLine(index + 1, item.name, availabilityNote(item))
+          ? WHATSAPP_TEMPLATES.summaryLine(index + 1, item.name, availabilityNote(item), describeTestParameters(item))
           : WHATSAPP_TEMPLATES.lineItem(
               index + 1,
               item.name,
               formatCurrency(item.price),
               availabilityNote(item),
-              describePackageContents(item)
+              describeTestParameters(item) ?? describePackageContents(item)
             )
       ),
       ...(split ? [WHATSAPP_TEMPLATES.sectionTotal(section.label, formatCurrency(section.total))] : []),

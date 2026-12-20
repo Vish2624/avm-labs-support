@@ -3,7 +3,9 @@ import { requireUser } from "@/lib/auth/permissions";
 import { geminiReaderConfigured } from "@/lib/ai/gemini";
 import { aiReadImageTests } from "@/lib/search/reading/ai-read-message";
 import { extractFromAiList } from "@/lib/search/reading/extract-from-ai-list";
+import { extractTests } from "@/lib/search/reading/extract-tests";
 import { withCalculated } from "@/lib/search/reading/match-calculated";
+import { withReaderParameters } from "@/lib/search/reading/included-parameters";
 import { SERVICE_TYPES, isServiceType } from "@/lib/constants/service-types";
 
 /** Vercel caps a request body at ~4.5 MB; the client shrinks images well below this first. */
@@ -60,7 +62,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Image AI request failed" }, { status: 502 });
   }
 
-  const extraction = await withCalculated(await extractFromAiList(aiList, locationId, serviceTypes), locationId, serviceTypes);
+  const [read, reader] = await Promise.all([
+    extractFromAiList(aiList, locationId, serviceTypes).then((result) => withCalculated(result, locationId, serviceTypes)),
+    // The rule-based reading of what was written, for the parameters each
+    // test was asked for by ("MCV, PCV" -> the Complete Blood Count, listing both).
+    aiList.read.length > 0 ? extractTests(aiList.read.join("\n"), locationId, serviceTypes).catch(() => null) : null,
+  ]);
+  const extraction = withReaderParameters(read, reader);
   // What the paste box shows: the tests read, by their catalog names, then
   // anything asked for that isn't offered, as read.
   const text = [

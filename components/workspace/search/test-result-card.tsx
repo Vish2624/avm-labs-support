@@ -6,6 +6,7 @@ import { formatCurrency } from "@/lib/utils/format-currency";
 import { AVAILABILITY_LABELS } from "@/lib/constants/availability";
 import { AvailabilityPill } from "../availability-pill";
 import { useQuote } from "../quote/quote-provider";
+import { parametersOf } from "@/lib/search/reading/included-parameters";
 import type { SearchTestResult } from "@/types/search";
 
 // Fixed-width Add / Added toggle shared by test and package result rows, so
@@ -88,8 +89,10 @@ export function TestResultCard({
   /** The search matched this test exactly — shown with a green border. */
   exact?: boolean;
 }) {
+  // The parameters asked for that it includes ("MCV, hematocrit" -> the Complete Blood Count).
+  const parameters = parametersOf(result);
   const showAlias =
-    !result.includedParameter &&
+    parameters.length === 0 &&
     result.matchType === "alias" &&
     result.matchedAlias &&
     !result.officialName.toLowerCase().includes(result.matchedAlias.toLowerCase());
@@ -119,8 +122,8 @@ export function TestResultCard({
         </div>
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
           <AvailabilityPill status={result.availability} />
-          {result.includedParameter ? (
-            <span className="font-medium text-primary">includes {result.includedParameter}</span>
+          {parameters.length > 0 ? (
+            <span className="font-medium text-primary">includes {parameters.join(", ")}</span>
           ) : showAlias ? (
             <span className="font-medium text-primary">matched &ldquo;{result.matchedAlias}&rdquo;</span>
           ) : null}

@@ -8,7 +8,11 @@ import {
   searchCatalogTests,
   type SearchCatalog,
 } from "@/lib/search/catalog/search-catalog";
-import { namesProfile } from "@/lib/search/matching/names-profile";
+import {
+  NO_EXACT_MATCHES,
+  splitExactMatches,
+  type ExactMatches,
+} from "@/lib/search/matching/exact-match";
 import { fetcher } from "@/lib/utils/fetcher";
 import { SERVICE_TYPES, type ServiceType, type ServiceTypeFilter } from "@/lib/constants/service-types";
 import type { CalculatedSearchResult, SearchTestResult } from "@/types/search";
@@ -20,16 +24,12 @@ import { useSearchTelemetry } from "./use-search-telemetry";
 const SEARCH_DEBOUNCE_MS = 50;
 /** How often the loaded search catalog is refreshed in the background (so price changes come through). */
 const CATALOG_REFRESH_MS = 2 * 60_000;
-/** A profile whose own name matches the search at least this well (0-100) counts as an exact match. */
-const EXACT_PROFILE_SCORE = 90;
 /** Gemini is only asked for searches at least this long (not "t", "ts"). */
 const AI_SEARCH_MIN_LENGTH = 3;
 
 const EMPTY_TEST_RESULTS: SearchTestResult[] = [];
 const EMPTY_PROFILE_RESULTS: ProfileSearchResult[] = [];
 export const EMPTY_CALCULATED_RESULTS: CalculatedSearchResult[] = [];
-
-const compact = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /**
  * Instant search: each location + service type's catalog (tests, aliases,
@@ -106,9 +106,9 @@ function useCalculatedResults(
 
 /**
  * Everything behind the "Search tests" tab: the debounced query, the
- * in-browser catalog search per service type, calculated parameters,
- * exact-match narrowing, "Did you mean…?", the Gemini fallback when nothing
- * matches, and the missed-search telemetry for Admin > Missed searches.
+ * in-browser catalog search per service type, calculated parameters, the
+ * exact matches shown first, "Did you mean…?", the Gemini fallback when
+ * nothing matches, and the missed-search telemetry for Admin > Missed searches.
  */
 export function useWorkspaceSearch({
   query,
@@ -181,44 +181,23 @@ export function useWorkspaceSearch({
     in_house: { ...inHouseGroup, didYouMean },
     outsource: { ...outsourceGroup, didYouMean },
   };
-  // What the search shows: tests, profiles and packages. When something
-  // matches exactly — a test's code/name, an alias typed in full, or a
-  // profile's own name — only the exact match(es), not the lookalikes; with
-  // no exact match, the closest names.
-  const queryCompact = compact(trimmedQuery);
-  const isExactTest = (result: SearchTestResult) =>
-    result.matchType === "exact" || (result.matchedAlias !== null && compact(result.matchedAlias) === queryCompact);
-  // A group named exactly ("Pancreatic Profile") keeps the profiles that include it.
-  const exactGroups = new Set(
-    rawCalculated.filter((result) => result.exact && result.kind === "group").map((result) => compact(result.officialName))
-  );
-  // A profile is an exact match only when the search names it in full (or by
-  // its code) — one word of its name isn't: "free" lists every free test, not
-  // just the Free Thyroid Profile.
-  const isExactProfile = (result: ProfileSearchResult) =>
-    ((result.nameScore ?? 0) >= EXACT_PROFILE_SCORE && namesProfile(trimmedQuery, result)) ||
-    (Boolean(result.includedGroup) && exactGroups.has(compact(result.includedGroup!)));
+  // What the search shows: tests, profiles and packages, and calculated
+  // parameters. An exact match — a test's code/name, an alias or parameter
+  // typed in full, a profile's whole name — comes first, above everything,
+  // and the rest follow: "vitamin" shows the Vitamin Profile, then every
+  // vitamin test; "t3" shows T3, then Free T3.
   const rawGroups = activeServiceTypes.map((type) => groupDataByType[type]);
-  const exactMatch =
-    !browsing &&
-    (rawGroups.some((group) => group.tests.some(isExactTest) || group.profiles.some(isExactProfile)) ||
-      rawCalculated.some((result) => result.exact));
-  const fuzzyGroups = exactMatch
-    ? rawGroups.map((group) => ({
-        ...group,
-        tests: group.tests.filter(isExactTest),
-        profiles: group.profiles.filter(isExactProfile),
-      }))
-    : rawGroups;
-  const fuzzyCalculated = exactMatch ? rawCalculated.filter((result) => result.exact) : rawCalculated;
+  const found = browsing
+    ? { exact: NO_EXACT_MATCHES, groups: rawGroups, calculated: rawCalculated }
+    : splitExactMatches(trimmedQuery, rawGroups, rawCalculated);
 
   // Fuzzy search first; only when it finds nothing at all is Gemini asked
   // (/api/search/ai — tests and profiles only, priced from the DB).
-  const fuzzyLoaded = fuzzyGroups.every((group) => !group.testsLoading && !group.profilesLoading);
+  const fuzzyLoaded = rawGroups.every((group) => !group.testsLoading && !group.profilesLoading);
   const fuzzyEmpty =
     fuzzyLoaded &&
-    fuzzyCalculated.length === 0 &&
-    fuzzyGroups.every((group) => group.tests.length === 0 && group.profiles.length === 0 && !group.testsError);
+    rawCalculated.length === 0 &&
+    rawGroups.every((group) => group.tests.length === 0 && group.profiles.length === 0 && !group.testsError);
   const aiSearchKey =
     enabled && !browsing && trimmedQuery.length >= AI_SEARCH_MIN_LENGTH && locationId && fuzzyEmpty
       ? `/api/search/ai?${new URLSearchParams({ q: trimmedQuery, locationId, serviceType: serviceTypeFilter })}`
@@ -230,7 +209,7 @@ export function useWorkspaceSearch({
   const aiSearching = Boolean(aiSearchKey && aiSearchLoading);
   const aiFound = Boolean(aiSearchKey && aiSearch && aiSearch.tests.length + aiSearch.profiles.length > 0);
   const groups: SearchResultGroup[] = aiSearching
-    ? fuzzyGroups.map((group) => ({ ...group, testsLoading: true }))
+    ? found.groups.map((group) => ({ ...group, testsLoading: true }))
     : aiFound && aiSearch
       ? activeServiceTypes.map((type) => ({
           ...groupDataByType[type],
@@ -238,16 +217,21 @@ export function useWorkspaceSearch({
           profiles: aiSearch.profiles.filter((result) => result.serviceType === type),
           didYouMean: null,
         }))
-      : fuzzyGroups;
+      : found.groups;
+  // The AI's picks are never "exact" (it's only asked when nothing matched).
+  const exact = aiFound ? NO_EXACT_MATCHES : found.exact;
 
   // Missed-search log for the admin (use-search-telemetry.ts): what agents
   // pick, and what they search for and fail to find — judged on the fuzzy
   // search, so a search only the AI could answer still shows up as a miss
   // (worth an alias). "All" can list a test under both service types, so a
-  // pick's rank counts each test once.
-  const rankedTestIds = [...new Set(fuzzyGroups.flatMap((group) => group.tests.map((result) => result.testId)))];
-  const ruleProfileCount = new Set(fuzzyGroups.flatMap((group) => group.profiles.map((result) => result.profileId)))
-    .size;
+  // pick's rank counts each test once — in the order shown, exact matches first.
+  const rankedTestIds = [
+    ...new Set([...found.exact.tests, ...found.groups.flatMap((group) => group.tests)].map((result) => result.testId)),
+  ];
+  const ruleProfileCount = new Set(
+    [...found.exact.profiles, ...found.groups.flatMap((group) => group.profiles)].map((result) => result.profileId)
+  ).size;
   const telemetry = useSearchTelemetry({
     query: trimmedQuery,
     enabled,
@@ -258,23 +242,47 @@ export function useWorkspaceSearch({
   });
 
   /**
-   * The tests and profiles for what's in the box right now. Enter pressed
-   * straight after typing arrives before the shown results catch up (they
-   * wait for a short pause), so a newer query is searched against the
-   * loaded catalogs directly.
+   * The results for what's in the box right now, as shown: the exact
+   * matches, then the other tests and profiles. Enter pressed straight after
+   * typing arrives before the shown results catch up (they wait for a short
+   * pause), so a newer query is searched against the loaded catalogs directly.
    */
-  function resultsFor(typed: string) {
+  function resultsFor(typed: string): {
+    exact: ExactMatches;
+    tests: SearchTestResult[];
+    profiles: ProfileSearchResult[];
+    stillSearching: boolean;
+  } {
     if (typed === trimmedQuery) {
       return {
+        exact,
         tests: groups.flatMap((group) => group.tests),
         profiles: groups.flatMap((group) => group.profiles),
         stillSearching: groups.some((group) => group.testsLoading || group.profilesLoading),
       };
     }
-    const catalogs = activeServiceTypes.flatMap((type) => catalogFor(type) ?? []);
+    const typedGroups = activeServiceTypes.map((type): SearchResultGroup => {
+      const catalog = catalogFor(type);
+      return {
+        serviceType: type,
+        tests: catalog ? searchCatalogTests(typed, catalog) : EMPTY_TEST_RESULTS,
+        testsLoading: false,
+        testsError: null,
+        didYouMean: null,
+        profiles: catalog && profilesShown(type) ? searchCatalogProfiles(typed, catalog) : EMPTY_PROFILE_RESULTS,
+        profilesLoading: false,
+      };
+    });
+    const calculatedCatalog = catalogFor(isActive("in_house") ? "in_house" : "outsource");
+    const typedFound = splitExactMatches(
+      typed,
+      typedGroups,
+      calculatedCatalog ? searchCatalogCalculated(typed, calculatedCatalog) : EMPTY_CALCULATED_RESULTS
+    );
     return {
-      tests: catalogs.flatMap((catalog) => searchCatalogTests(typed, catalog)),
-      profiles: catalogs.flatMap((catalog) => searchCatalogProfiles(typed, catalog)),
+      exact: typedFound.exact,
+      tests: typedFound.groups.flatMap((group) => group.tests),
+      profiles: typedFound.groups.flatMap((group) => group.profiles),
       stillSearching: false,
     };
   }
@@ -291,13 +299,11 @@ export function useWorkspaceSearch({
     browsing,
     catalogEmpty,
     groups,
-    calculated: aiFound ? EMPTY_CALCULATED_RESULTS : fuzzyCalculated,
-    exactMatch,
+    calculated: aiFound ? EMPTY_CALCULATED_RESULTS : found.calculated,
+    exact,
     aiFound,
     aiSearching,
     telemetry,
     resultsFor,
-    isExactTest,
-    isExactProfile,
   };
 }

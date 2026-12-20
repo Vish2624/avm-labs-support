@@ -1,9 +1,11 @@
+import { parametersOf } from "@/lib/search/reading/included-parameters";
 import type { SearchTestResult } from "@/types/search";
 import type { ProfileSearchResult, ProfileSuggestion } from "@/types/profile";
 import type { QuotationLineItem, QuotationPackageLine, QuotationTestLine } from "@/types/quotation";
 
-/** A search result as a quote line. */
+/** A search result as a quote line — with the parameters asked for that it includes, if it was found through them. */
 export function toTestLine(result: SearchTestResult): QuotationTestLine {
+  const includedParameters = parametersOf(result);
   return {
     kind: "test",
     testId: result.testId,
@@ -13,6 +15,7 @@ export function toTestLine(result: SearchTestResult): QuotationTestLine {
     tatText: result.tatText,
     serviceType: result.serviceType,
     availability: result.availability,
+    ...(includedParameters.length > 0 ? { includedParameters } : {}),
   };
 }
 

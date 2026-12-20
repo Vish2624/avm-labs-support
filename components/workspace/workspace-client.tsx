@@ -24,6 +24,7 @@ import { useWorkspaceShortcuts } from "./use-workspace-shortcuts";
 import type { SearchCatalog } from "@/lib/search/catalog/search-catalog";
 import { sumMoney } from "@/lib/pricing/money";
 import { generateWhatsAppResponse } from "@/lib/whatsapp/generate-response";
+import { parametersOf } from "@/lib/search/reading/included-parameters";
 import type { ServiceTypeFilter } from "@/lib/constants/service-types";
 import { AVAILABILITY_LABELS } from "@/lib/constants/availability";
 import { cn } from "@/lib/utils";
@@ -192,27 +193,75 @@ export function WorkspaceClient({
   const addPackage = (result: ProfileSearchResult | ProfileSuggestion) => applyPackage(toPackageLine(result));
   const removePackage = (profileId: string) => removeLineItem({ kind: "package", profileId });
 
-  // Enter in the search box adds the top result (across active service
-  // types, in_house before outsource) that isn't already in the quote, then
-  // clears the box for the next one — so an agent can type a customer's
-  // list without touching the mouse. The top result is a profile/package when
-  // its name is what was typed ("lipid profile") and no test matches exactly,
-  // or when no test matches at all.
+  // Enter in the search box adds the top result that isn't already in the
+  // quote, then clears the box for the next one — so an agent can type a
+  // customer's list without touching the mouse. The top result is the exact
+  // match when there is one (a test before a profile — "iron" is the Iron
+  // test, "lipid profile" the profile), and never a lookalike listed below
+  // it; otherwise the first test not on the quote yet (in_house before
+  // outsource), or else the first profile.
   function handleSearchSubmit() {
     const typed = query.trim();
     if (!typed) return;
-    const { tests, profiles: matchedProfiles, stillSearching } = search.resultsFor(typed);
-    const next = tests.find((result) => !profiles.addedTestIds.has(result.testId) && !inQuotedProfiles.has(result.testId));
-    const nextProfile = matchedProfiles.find((result) => !profiles.addedProfileIds.has(result.profileId));
-    if (nextProfile && (!next || (search.isExactProfile(nextProfile) && !search.isExactTest(next)))) {
-      addPackage(nextProfile);
+    const { exact, tests, profiles: matchedProfiles, stillSearching } = search.resultsFor(typed);
+    const isNewTest = (result: SearchTestResult) =>
+      !profiles.addedTestIds.has(result.testId) && !inQuotedProfiles.has(result.testId);
+    const isNewProfile = (result: ProfileSearchResult) => !profiles.addedProfileIds.has(result.profileId);
+    const addTest = (result: SearchTestResult) => {
+      handleAdd(result);
+      search.telemetry.recordPick(result.testId);
+      toast.success(`Added ${result.officialName}`);
       setQuery("");
+    };
+    // A test found through what it includes ("hematocrit" -> the Complete
+    // Blood Count) that's on the quote already: what was asked for joins the
+    // list under it, and nothing else is added for it.
+    const noteIncluded = (result: SearchTestResult) => {
+      const asked = parametersOf(result);
+      const line = lineItems.find((item) => item.kind === "test" && item.testId === result.testId);
+      const listed = line?.kind === "test" ? (line.includedParameters ?? []) : [];
+      const added = asked.filter((name) => !listed.includes(name));
+      if (line && added.length > 0) {
+        addLineItem(toTestLine(result));
+        toast.success(`${added.join(", ")} — included in ${result.officialName}`, {
+          description: "Listed under it on the quote",
+        });
+        setQuery("");
+      } else {
+        toast.info(`${asked.join(", ")} — included in ${result.officialName}, already in the quote`);
+      }
+    };
+
+    if (exact.tests.length + exact.profiles.length + exact.calculated.length > 0) {
+      const test = exact.tests.find(isNewTest);
+      if (test) return addTest(test);
+      const profile = exact.profiles.find(isNewProfile);
+      if (profile) {
+        addPackage(profile);
+        setQuery("");
+        return;
+      }
+      const included = exact.tests.find((result) => parametersOf(result).length > 0);
+      if (included) return noteIncluded(included);
+      if (exact.tests.length + exact.profiles.length === 0) {
+        // Only a calculated parameter: what to add for it is on its card.
+        toast.info(`${exact.calculated[0].officialName} is worked out from other tests — add them from its card`);
+        return;
+      }
+      toast.info("Already in the quote");
       return;
     }
-    if (next) {
-      handleAdd(next);
-      search.telemetry.recordPick(next.testId);
-      toast.success(`Added ${next.officialName}`);
+
+    // The top result found through what it includes ("MCV" -> the Complete
+    // Blood Count) and on the quote already: noted under it, never a
+    // lookalike test or a profile added in its place.
+    const top = tests[0];
+    if (top && !isNewTest(top) && parametersOf(top).length > 0) return noteIncluded(top);
+    const next = tests.find(isNewTest);
+    if (next) return addTest(next);
+    const nextProfile = matchedProfiles.find(isNewProfile);
+    if (nextProfile) {
+      addPackage(nextProfile);
       setQuery("");
       return;
     }
@@ -333,7 +382,7 @@ export function WorkspaceClient({
                 browsing={search.browsing}
                 aiFound={search.aiFound}
                 aiSearching={search.aiSearching}
-                exactMatch={search.exactMatch}
+                exact={search.exact}
                 locationName={locationName}
                 groups={search.groups}
                 calculated={search.calculated}

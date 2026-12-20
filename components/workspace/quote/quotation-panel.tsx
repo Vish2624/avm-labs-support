@@ -249,6 +249,13 @@ export function QuotationPanel({
                             ) : null}
                           </div>
                           <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">{lineMeta(item)}</div>
+                          {/* The parameters asked for that this test covers — the reply lists them too. */}
+                          {item.kind === "test" && item.includedParameters?.length ? (
+                            <p className="mt-1 text-[11.5px] leading-snug text-muted-foreground">
+                              <span className="font-semibold text-foreground/80">Includes</span>{" "}
+                              {item.includedParameters.join(", ")}
+                            </p>
+                          ) : null}
                         </div>
                         <span className="shrink-0 text-[13.5px] font-semibold whitespace-nowrap tabular-nums">
                           {formatCurrency(item.price)}

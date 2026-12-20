@@ -4,6 +4,7 @@ import { extractTests } from "@/lib/search/reading/extract-tests";
 import { aiListRequestedTests } from "@/lib/search/reading/ai-read-message";
 import { extractFromAiList, withExactMisses } from "@/lib/search/reading/extract-from-ai-list";
 import { withCalculated } from "@/lib/search/reading/match-calculated";
+import { withReaderParameters } from "@/lib/search/reading/included-parameters";
 import { geminiReaderConfigured } from "@/lib/ai/gemini";
 import { isPackage } from "@/lib/search/matching/is-package-name";
 import { SERVICE_TYPES, isServiceType } from "@/lib/constants/service-types";
@@ -40,14 +41,17 @@ export async function POST(request: NextRequest) {
 
   // The rule-based reader first: a plain list it matches exactly and
   // completely ("TSH, FT4, HBA" — e.g. codes sent over from the Support
-  // Assistant) needs no Gemini request at all.
+  // Assistant — or parameters by their full names, "Hemoglobin, Platelet
+  // Count") needs no Gemini request at all.
   // Names that are calculated parameters ("eGFR") come back with their source tests.
   const rules = await withCalculated(await extractTests(text, locationId, serviceTypes), locationId, serviceTypes);
   const readCleanly =
     rules.unmatched.length === 0 &&
     rules.notOffered.length === 0 &&
     rules.detected.length + rules.packages.length + rules.calculated.length > 0 &&
-    rules.detected.every((result) => result.matchType === "exact");
+    rules.detected.every(
+      (result) => result.exact === true && (result.matchType === "exact" || Boolean(result.includedParameter))
+    );
   // A clean list of exact codes keeps any package in it (e.g. one the
   // agent ticked in the Support Assistant); anything read from a message
   // never shows packages — tests and profiles only.
@@ -63,8 +67,10 @@ export async function POST(request: NextRequest) {
     const aiList = await aiListRequestedTests(text, locationId, serviceTypes).catch(() => null);
     if (aiList && (aiList.codes || aiList.notListed.length > 0)) {
       const result = await withCalculated(await extractFromAiList(aiList, locationId, serviceTypes), locationId, serviceTypes);
-      // Anything named exactly that Gemini skipped is added back.
-      return NextResponse.json({ ...withExactMisses(result, rules), readBy: "ai" });
+      // Anything named exactly that Gemini skipped is added back, and each
+      // test lists the parameters of it the message asked for ("MCV,
+      // hematocrit, hemoglobin" -> the Complete Blood Count, with all three).
+      return NextResponse.json({ ...withReaderParameters(withExactMisses(result, rules), rules), readBy: "ai" });
     }
   }
 

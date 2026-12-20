@@ -6,6 +6,7 @@ import { TestResultCard } from "./test-result-card";
 import { PackageResultRow } from "./package-result-row";
 import { CalculatedResultCard } from "./calculated-result-card";
 import { SERVICE_TYPE_LABELS, type ServiceType } from "@/lib/constants/service-types";
+import { NO_EXACT_MATCHES, type ExactMatches } from "@/lib/search/matching/exact-match";
 import type { CalculatedSearchResult, SearchTestResult } from "@/types/search";
 import type { ProfileSearchResult } from "@/types/profile";
 
@@ -50,17 +51,16 @@ function EmptyState({ icon: Icon, children }: { icon: LucideIcon; children: Reac
   );
 }
 
-// Matched tests and profiles for the current query (the workspace client has
-// already left packages out and narrowed to the exact match when there is
-// one): tests first, grouped by service type when searching "All" (see
-// ServiceTypeFilterSelector), then profiles — in-house only in "All",
-// otherwise the selected type's own.
+// Matched tests and profiles for the current query: the exact match(es)
+// first, then every other match — tests grouped by service type when
+// searching "All" (see ServiceTypeFilterSelector), calculated parameters,
+// then profiles — in-house only in "All", otherwise the selected type's own.
 export function SearchResults({
   query,
   browsing = false,
   aiFound = false,
   aiSearching = false,
-  exactMatch = false,
+  exact = NO_EXACT_MATCHES,
   locationName,
   groups,
   calculated = [],
@@ -82,8 +82,8 @@ export function SearchResults({
   aiFound?: boolean;
   /** The fuzzy search found nothing and Gemini is being asked. */
   aiSearching?: boolean;
-  /** Every result shown matched the query exactly (the lookalikes were left out). */
-  exactMatch?: boolean;
+  /** What the query names exactly — shown first; `groups` and `calculated` hold the rest. */
+  exact?: ExactMatches;
   locationName: string | null;
   groups: SearchResultGroup[];
   /** Calculated parameters matching the query — each adds its source tests. */
@@ -126,7 +126,9 @@ export function SearchResults({
 
   const shownProfileGroups = groups.length > 1 ? groups.filter((group) => group.serviceType === "in_house") : groups;
   const anyLoading = groups.some((group) => group.testsLoading || group.profilesLoading);
+  const exactCount = exact.tests.length + exact.profiles.length + exact.calculated.length;
   const totalCount =
+    exactCount +
     groups.reduce((sum, group) => sum + group.tests.length, 0) +
     calculated.length +
     shownProfileGroups.reduce((sum, group) => sum + group.profiles.length, 0);
@@ -220,12 +222,56 @@ export function SearchResults({
         </div>
       ) : null}
 
-      {/* Tests for every service type first (in-house, then outsourced),
-          then profiles. In "All", only in-house profiles are listed —
-          outsourced ones appear when the Outsourced filter is picked. */}
+      {/* What the search names exactly, first: what Enter adds. Its price's
+          colour still says in-house (blue) or outsourced (red). */}
+      {exactCount > 0 ? (
+        <div className="flex flex-col gap-2.5">
+          <div className={groupLabelClassName}>
+            <span aria-hidden className="size-1.5 rounded-full bg-success" />
+            Exact match
+            {exactCount > 1 ? <span className={groupCountClassName}>{exactCount}</span> : null}
+          </div>
+          {exact.tests.map((result) => (
+            <TestResultCard
+              key={`${result.serviceType}-${result.testId}`}
+              result={result}
+              added={addedTestIds.has(result.testId)}
+              exact
+              onAdd={onAdd}
+              onRemove={onRemove}
+            />
+          ))}
+          {exact.profiles.map((result) => (
+            <PackageResultRow
+              key={result.profileId}
+              result={result}
+              added={addedProfileIds.has(result.profileId)}
+              exact
+              onAdd={onAddPackage}
+              onRemove={onRemovePackage}
+            />
+          ))}
+          {exact.calculated.map((result) => (
+            <CalculatedResultCard
+              key={result.testId}
+              result={result}
+              addedTestIds={addedTestIds}
+              addedProfileIds={addedProfileIds}
+              onAddMany={onAddMany}
+              onAddPackage={onAddPackage}
+              exact
+            />
+          ))}
+        </div>
+      ) : null}
+
+      {/* Then every other match: tests for every service type (in-house,
+          then outsourced), then profiles. In "All", only in-house profiles
+          are listed — outsourced ones appear when the Outsourced filter is
+          picked. */}
       {nonEmptyGroups.map((group) => (
         <div key={`tests-${group.serviceType}`} className="flex flex-col gap-2.5">
-          {showGroupHeaders ? (
+          {showGroupHeaders || exactCount > 0 ? (
             <div className={groupLabelClassName}>
               <span
                 aria-hidden
@@ -247,7 +293,6 @@ export function SearchResults({
                 key={result.testId}
                 result={result}
                 added={addedTestIds.has(result.testId)}
-                exact={exactMatch}
                 onAdd={onAdd}
                 onRemove={onRemove}
               />
@@ -270,7 +315,6 @@ export function SearchResults({
               addedProfileIds={addedProfileIds}
               onAddMany={onAddMany}
               onAddPackage={onAddPackage}
-              exact={exactMatch && result.exact}
             />
           ))}
         </div>
@@ -286,7 +330,6 @@ export function SearchResults({
             label={`${showGroupHeaders ? `${SERVICE_TYPE_LABELS[group.serviceType]} profiles & packages` : "Profiles & packages"} · ${group.profiles.length}`}
             results={group.profiles}
             addedProfileIds={addedProfileIds}
-            exact={exactMatch}
             onAdd={onAddPackage}
             onRemove={onRemovePackage}
           />
@@ -300,14 +343,12 @@ function ProfileSection({
   label,
   results,
   addedProfileIds,
-  exact,
   onAdd,
   onRemove,
 }: {
   label: string;
   results: ProfileSearchResult[];
   addedProfileIds: Set<string>;
-  exact: boolean;
   onAdd: (result: ProfileSearchResult) => void;
   onRemove: (profileId: string) => void;
 }) {
@@ -319,7 +360,6 @@ function ProfileSection({
           key={result.profileId}
           result={result}
           added={addedProfileIds.has(result.profileId)}
-          exact={exact}
           onAdd={onAdd}
           onRemove={onRemove}
         />

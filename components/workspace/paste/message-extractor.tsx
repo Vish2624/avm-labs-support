@@ -13,6 +13,7 @@ import type { MessageAiState } from "../search/use-semantic-search";
 import type { ProfileSearchResult } from "@/types/profile";
 import { AVAILABILITY_LABELS } from "@/lib/constants/availability";
 import { isPackage } from "@/lib/search/matching/is-package-name";
+import { itemsAnswered } from "@/lib/search/reading/included-parameters";
 import type { ServiceTypeFilter } from "@/lib/constants/service-types";
 import type { CalculatedSearchResult, SearchTestResult } from "@/types/search";
 import type { NotOfferedTest } from "@/lib/search/reading/extract-tests";
@@ -38,6 +39,9 @@ const plural = (count: number, noun: string) => (count === 1 ? noun : noun.endsW
 /** A calculated parameter counts as found when it can be ordered here (its tests, or its profile). */
 const calculatedFound = (calculated: CalculatedSearchResult[] = []) => calculated.filter(calculatedIsOrderable).length;
 
+/** How many of the message's items these tests answer: a test asked for through 3 of its parameters answers 3. */
+const itemsIn = (results: SearchTestResult[]) => results.reduce((sum, result) => sum + itemsAnswered(result), 0);
+
 /** Packages grouped by the message name they matched ("women package" can match several). */
 function groupPackages(packages: Extraction["packages"]) {
   const groups = new Map<string, ProfileSearchResult[]>();
@@ -59,7 +63,7 @@ function notifyExtraction(extraction: Extraction, failed: boolean) {
   const packageNames = groupPackages(extraction.packages);
   const calculated = extraction.calculated ?? [];
   const requested =
-    extraction.detected.length +
+    itemsIn(extraction.detected) +
     packageNames.length +
     extraction.notOffered.length +
     extraction.unmatched.length +
@@ -69,7 +73,7 @@ function notifyExtraction(extraction: Extraction, failed: boolean) {
     return;
   }
   const available =
-    extraction.detected.filter((result) => result.availability === "available").length +
+    itemsIn(extraction.detected.filter((result) => result.availability === "available")) +
     packageNames.filter(({ results }) => results.some((result) => result.availability === "available")).length +
     calculatedFound(calculated);
   const notAvailable = requested - available;
@@ -333,8 +337,9 @@ export function MessageExtractionResults({
   const availablePackages = packageNames.filter(({ results }) =>
     results.some((result) => result.availability === "available")
   ).length;
-  const requested = detected.length + packageNames.length + notOffered.length + unmatched.length + calculated.length;
-  const notAvailableCount = requested - available.length - availablePackages - aiFound - calculatedFound(calculated);
+  const requested = itemsIn(detected) + packageNames.length + notOffered.length + unmatched.length + calculated.length;
+  const availableCount = itemsIn(available) + availablePackages + aiFound + calculatedFound(calculated);
+  const notAvailableCount = requested - availableCount;
   const profileGroups = packageNames.filter(({ results }) => !isPackage(results[0]));
   const packageGroups = packageNames.filter(({ results }) => isPackage(results[0]));
 
@@ -444,7 +449,7 @@ export function MessageExtractionResults({
             {requested} requested
           </span>
           <span className="rounded-full bg-success/12 px-2.5 py-0.5 text-success-foreground tabular-nums">
-            {available.length + availablePackages + aiFound + calculatedFound(calculated)} available
+            {availableCount} available
           </span>
           {notAvailableCount > 0 ? (
             <span className="rounded-full bg-destructive/10 px-2.5 py-0.5 text-destructive tabular-nums">

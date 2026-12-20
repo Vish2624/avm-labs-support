@@ -21,6 +21,13 @@ interface QuotationLineBase {
 export interface QuotationTestLine extends QuotationLineBase {
   kind: "test";
   testId: string;
+  /**
+   * The parameters the customer asked for that this test includes ("MCV,
+   * hematocrit, hemoglobin" -> the Complete Blood Count), shown under it on
+   * the quote and in the reply ("Includes: ..."). Missing when it was asked
+   * for by its own name.
+   */
+  includedParameters?: string[];
 }
 
 /**

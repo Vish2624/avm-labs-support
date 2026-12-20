@@ -160,6 +160,7 @@ export function searchCatalogTests(query: string, catalog: SearchCatalog): Searc
       matchType: candidate.matchType,
       matchedAlias: candidate.matchedAlias ?? null,
       includedParameter: candidate.includedParameter ?? null,
+      exact: candidate.matchType === "exact" || candidate.exact === true,
     });
     if (results.length === MAX_RESULTS) break;
   }

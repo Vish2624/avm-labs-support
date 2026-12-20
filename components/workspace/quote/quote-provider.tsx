@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { LOCATION_COOKIE, LOCATION_COOKIE_MAX_AGE } from "@/lib/constants/location-cookie";
+import { addParameters } from "@/lib/search/reading/included-parameters";
 import type { Location } from "@/types/location";
 import type { QuotationLineItem, QuotationPackageLine } from "@/types/quotation";
 
@@ -142,9 +143,23 @@ export function QuoteProvider({
   const addLineItems = useCallback((items: QuotationLineItem[]) => {
     setLineItems((prev) => {
       const next = [...prev];
+      let changed = false;
       for (const item of items) {
         if (item.kind === "test") {
-          if (next.some((line) => line.kind === "test" && line.testId === item.testId)) continue;
+          const at = next.findIndex((line) => line.kind === "test" && line.testId === item.testId);
+          if (at !== -1) {
+            // Already on the quote: parameters asked for since ("hematocrit"
+            // after "MCV", both in the Complete Blood Count) join its list.
+            const line = next[at];
+            if (line.kind === "test" && item.includedParameters?.length) {
+              const includedParameters = addParameters(line.includedParameters ?? [], item.includedParameters);
+              if (includedParameters.length > (line.includedParameters?.length ?? 0)) {
+                next[at] = { ...line, includedParameters };
+                changed = true;
+              }
+            }
+            continue;
+          }
           const coveringPackage = next.find(
             (line) => line.kind === "package" && line.tests.some((test) => test.testId === item.testId)
           );
@@ -156,8 +171,9 @@ export function QuoteProvider({
           continue;
         }
         next.push(item);
+        changed = true;
       }
-      return next.length === prev.length ? prev : next;
+      return changed ? next : prev;
     });
   }, []);
 

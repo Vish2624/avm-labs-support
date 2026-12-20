@@ -9,6 +9,7 @@ import { buildSearchCandidates } from "../matching/build-search-candidates";
 import { rankResults, type SearchCandidate } from "../matching/rank-results";
 import { splitTestList } from "./split-test-list";
 import { segmentTestNames } from "./segment-tests";
+import { mergeByTest } from "./included-parameters";
 import { toSearchResult } from "../catalog/search-tests";
 import { searchProfilesByName } from "@/lib/profiles/search-profiles-by-name";
 import type { ProfileSearchResult } from "@/types/profile";
@@ -163,14 +164,13 @@ export async function extractTests(
     })
   );
 
-  const detected: SearchTestResult[] = [];
+  const found: SearchTestResult[] = [];
   const notOffered: NotOfferedTest[] = [];
   const unmatched: string[] = [];
-  const detectedIds = new Set<string>();
   const notOfferedIds = new Set<string>();
 
   for (const mention of mentions) {
-    let found: SearchTestResult | null = null;
+    let match: SearchTestResult | null = null;
     for (const candidate of mention.candidates) {
       const test = testById.get(candidate.testId);
       if (!test) continue;
@@ -188,14 +188,14 @@ export async function extractTests(
         // Only real price rows — a test not carried here is never shown with placeholder data.
         const price = priceByType.get(serviceType)?.get(candidate.testId);
         if (price) {
-          found = toSearchResult(test, candidate, price);
+          match = toSearchResult(test, candidate, price);
           break;
         }
       }
-      if (found) break;
+      if (match) break;
     }
 
-    if (!found) {
+    if (!match) {
       // Name the catalog test only when the match is confident — a loose
       // fuzzy guess would tell the agent the wrong test isn't offered.
       const best = mention.candidates[0];
@@ -205,11 +205,12 @@ export async function extractTests(
         notOfferedIds.add(test.id);
         notOffered.push({ token: mention.token, code: test.code, officialName: test.officialName });
       }
-    } else if (!detectedIds.has(found.testId)) {
-      detectedIds.add(found.testId);
-      detected.push(found);
+    } else {
+      found.push(match);
     }
   }
 
-  return { detected, packages, notOffered, unmatched };
+  // A test read more than once is listed once — and one read through several
+  // of its parameters ("MCV, hematocrit, hemoglobin" -> CBC) lists them all.
+  return { detected: mergeByTest(found), packages, notOffered, unmatched };
 }

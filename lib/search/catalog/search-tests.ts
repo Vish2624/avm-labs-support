@@ -84,6 +84,7 @@ export function toSearchResult(test: Test, candidate: SearchCandidate, price: Te
     matchType: candidate.matchType,
     matchedAlias: candidate.matchedAlias ?? null,
     includedParameter: candidate.includedParameter ?? null,
+    exact: candidate.matchType === "exact" || candidate.exact === true,
     price: { amount: price.price, currency: price.currencyCode },
     tatText: price.tatText,
     availability: price.availability,

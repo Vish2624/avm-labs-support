@@ -21,9 +21,12 @@ export const WHATSAPP_TEMPLATES = {
     if (availability) parts.push(`   Availability: ${availability}`);
     return parts.join("\n");
   },
-  // Summary reply: names only, each section's total and the grand total.
-  summaryLine: (index: number, name: string, availability: string | null) =>
-    availability ? `${index}. ${name} (${availability})` : `${index}. ${name}`,
+  // Summary reply: names only, each section's total and the grand total — and
+  // for a test asked for through its parameters, which of them it includes.
+  summaryLine: (index: number, name: string, availability: string | null, includes: string | null = null) => {
+    const line = availability ? `${index}. ${name} (${availability})` : `${index}. ${name}`;
+    return includes ? `${line}\n   Includes: ${includes}` : line;
+  },
   // WOE (team only): name and code, the code in WhatsApp bold.
   woeLine: (index: number, name: string, code: string) => `${index}. ${name} — *${code}*`,
   // A section's own total — only when the quote has both IST and OST.

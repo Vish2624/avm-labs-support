@@ -17,6 +17,7 @@ const INSTRUCTIONS = `You help a diagnostic lab's support agent. Below is a cust
 Find every lab test or profile the customer is asking for, and reply with one line per item:
 - If it is in the list, write its CODE exactly as listed. Match by meaning, not only spelling: abbreviations, common names, typos and other languages all count ("sugar test" = fasting blood sugar, "RFT" = kidney function tests, "vit d" = vitamin D, "thyroid" = the thyroid profile if listed).
 - Prefer a profile when the customer names a profile or panel ("lipid profile", "kidney function"); otherwise the single test.
+- A parameter measured as part of a listed test counts as that test: MCV, MCH, hematocrit (PCV), hemoglobin, platelet count or the white cell counts are in the complete blood count; urine pH, specific gravity or pus cells are in the urine analysis. Write that test's CODE.
 - If it is NOT in the list, write "${NOT_LISTED}" followed by the name as the customer wrote it (e.g. "${NOT_LISTED}Vitamin K").
 - Split combined items ("vit D and B12" = two lines). Never repeat an item.
 Ignore everything that is not a test request: greetings, names, dates, prices, questions about timing or home collection, symptoms, medicines.
@@ -61,7 +62,7 @@ const IMAGE_INSTRUCTIONS = `You help a diagnostic lab's support agent. The image
 Go through the WHOLE image, top to bottom, and list EVERY lab test or profile it asks for. Do not skip any: a list of 20 tests gives 20 items. On a form with tick boxes, list only the ticked or circled ones.
 For each item give:
 - "read": the item as written in the image (fix obvious handwriting slips).
-- "code": its CODE from the list, copied exactly, if it is there. Match by meaning, not only spelling: abbreviations and common names count ("CBC"/"CBP"/"Hb" = the complete blood count or hemogram, "RFT"/"KFT" = kidney function tests, "vit d" = vitamin D, "S. creatinine" = serum creatinine, "FBS"/"fasting sugar" = fasting glucose). Prefer a profile when the image names a profile or panel ("lipid profile", "kidney function"); otherwise the single test. Use "" when it is not in the list — never pick a different test just because the name looks similar ("Vitamin K" is not Potassium).
+- "code": its CODE from the list, copied exactly, if it is there. Match by meaning, not only spelling: abbreviations and common names count ("CBC"/"CBP"/"Hb" = the complete blood count or hemogram, "RFT"/"KFT" = kidney function tests, "vit d" = vitamin D, "S. creatinine" = serum creatinine, "FBS"/"fasting sugar" = fasting glucose). Prefer a profile when the image names a profile or panel ("lipid profile", "kidney function"); otherwise the single test. A parameter measured as part of a listed test gets that test's code (MCV, PCV/hematocrit or platelet count: the complete blood count; urine pH or pus cells: the urine analysis). Use "" when it is not in the list — never pick a different test just because the name looks similar ("Vitamin K" is not Potassium).
 Split combined items ("Vit D + B12" = two items). Never repeat an item. If a word is hard to read, still include your best reading rather than leaving it out.
 Ignore everything that is not a test request: patient and doctor names, dates, ages, addresses, phone numbers, clinic details, stamps, signatures, symptoms, diagnoses, medicines, greetings and questions.
 Reply in JSON only: {"items":[{"read":"...","code":"..."}]}. If nothing is asked for: {"items":[]}.`;
@@ -81,14 +82,16 @@ const IMAGE_DEADLINE_MS = 45_000;
  * screenshot arrives as several overlapping slices (image-reader.ts), sent
  * together. Each item comes back with what was written as well as its code
  * — listing them one by one keeps the model from skipping lines, and an
- * item not in the list is reported as written. Null when
- * Gemini isn't configured or didn't answer.
+ * item not in the list is reported as written. `read` is every item as
+ * written, so the parameters asked for can be listed under their test ("MCV"
+ * under the Complete Blood Count). Null when Gemini isn't configured or
+ * didn't answer.
  */
 export async function aiReadImageTests(
   images: readonly { mimeType: string; base64: string }[],
   locationId: string,
   serviceTypes: readonly ServiceType[]
-): Promise<{ codes: string; notListed: string[] } | null> {
+): Promise<{ codes: string; notListed: string[]; read: string[] } | null> {
   const catalogLines = await catalogListing(locationId, serviceTypes, false);
   if (catalogLines.length === 0) return null;
 
@@ -104,7 +107,7 @@ export async function aiReadImageTests(
   if (reply === null) return null;
   const items = imageItems(reply);
   // Not the JSON asked for: read it as the plain one-per-line reply.
-  if (items === null) return codesAndNotListed(reply);
+  if (items === null) return { ...codesAndNotListed(reply), read: [] };
   // Codes as listed, looked up whatever case the model wrote them in.
   const known = new Map(
     catalogLines.map((line) => {
@@ -121,7 +124,11 @@ export async function aiReadImageTests(
     // extractFromAiList still checks it for an exact code/name/alias.
     else if (read || code) notListed.push(read || code);
   }
-  return { codes: [...new Set(codes)].join("\n"), notListed: [...new Set(notListed)] };
+  return {
+    codes: [...new Set(codes)].join("\n"),
+    notListed: [...new Set(notListed)],
+    read: [...new Set(items.map(({ read }) => read).filter(Boolean))],
+  };
 }
 
 /** The items in an image reader's JSON reply, or null if it isn't that JSON. */

@@ -21,6 +21,19 @@ export interface SearchTestResult {
   matchedAlias: string | null;
   /** This is a component found through one of its parameters (e.g. "Hemoglobin" -> H6); that parameter's name. */
   includedParameter?: string | null;
+  /**
+   * A read message asked for several of its parameters ("MCV, hematocrit,
+   * hemoglobin" -> the Complete Blood Count): all of them, in the order asked.
+   * See lib/search/reading/included-parameters.ts.
+   */
+  includedParameters?: string[];
+  /**
+   * The text searched for named it exactly — its own code/name/short name, an
+   * alias, or one of its parameters' full names (spacing and punctuation
+   * aside). The paste readers use it; the Quote search box decides "exact"
+   * against what was typed (lib/search/matching/exact-match.ts).
+   */
+  exact?: boolean;
   price: Money;
   tatText: string;
   availability: AvailabilityStatus;

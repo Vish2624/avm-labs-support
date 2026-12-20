@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateWhatsAppResponse, type ReplyStyle } from "@/lib/whatsapp/generate-response";
 import type { ServiceType } from "@/lib/constants/service-types";
-import type { Quotation, QuotationLineItem } from "@/types/quotation";
+import type { Quotation, QuotationLineItem, QuotationTestLine } from "@/types/quotation";
 
 // Made-up tests, codes and prices (fils), never real AVM data. A report time of
 // "" is a support-only test nobody has set one for.
@@ -156,6 +156,24 @@ test("the WOE reply is unchanged: each item's name and code, nothing else", () =
     "1. Test Alpha — *ZT1*\n2. Support Test One — *ZS1*\n3. Profile Gamma — *ZP1*\n4. Support Test Two — *ZS2*"
   );
   assert.equal(generateWhatsAppResponse(sameTat, "woe"), "1. Test Alpha — *ZT1*\n2. Test Beta — *ZT2*");
+});
+
+test("a test asked for through its parameters says which of them it includes, in the detailed and summary replies", () => {
+  const bloodCount: QuotationTestLine = {
+    ...(testLine("ZBC", "Blood Count Zeta", "24 hrs") as QuotationTestLine),
+    includedParameters: ["Param One (P1)", "Param Two", "Param Three"],
+  };
+  const q = quotation(bloodCount, testLine("ZT1", "Test Alpha", "24 hrs"));
+  assert.match(
+    generateWhatsAppResponse(q, "detailed"),
+    /^1\. Blood Count Zeta\n {3}Includes: Param One \(P1\), Param Two, Param Three\n {3}Price: 100\.00 AED\n2\. Test Alpha\n {3}Price: 100\.00 AED$/m
+  );
+  assert.match(
+    generateWhatsAppResponse(q, "summary"),
+    /^1\. Blood Count Zeta\n {3}Includes: Param One \(P1\), Param Two, Param Three\n2\. Test Alpha$/m
+  );
+  // The team's WOE list stays name and code only.
+  assert.equal(generateWhatsAppResponse(q, "woe"), "1. Blood Count Zeta — *ZBC*\n2. Test Alpha — *ZT1*");
 });
 
 test('the reply never says "TAT not set"', () => {
