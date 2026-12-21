@@ -9,7 +9,7 @@ import { sumMoney } from "@/lib/pricing/money";
 import { AVAILABILITY_LABELS } from "@/lib/constants/availability";
 import type { ServiceType } from "@/lib/constants/service-types";
 import { lineItemKey, type Quotation, type QuotationLineItem } from "@/types/quotation";
-import { hasKsaVat, type ReplyStyle } from "@/lib/whatsapp/generate-response";
+import { hasKsaVat, sampleTotals, type ReplyStyle } from "@/lib/whatsapp/generate-response";
 import { WHATSAPP_TEMPLATES } from "@/lib/whatsapp/templates";
 import { isPackage } from "@/lib/search/matching/is-package-name";
 
@@ -342,8 +342,9 @@ export function QuotationPanel({
             />
           </div>
           {woe ? (
-            // Shown as a list with each code highlighted; Copy WOE copies the
-            // same lines as text (code in WhatsApp bold).
+            // Shown as a list with each code highlighted, then the samples to
+            // collect for the whole quote; Copy WOE copies the same as text.
+            <>
             <ol className="overflow-hidden rounded-[14px] border border-dashed border-primary/40 bg-primary/[0.04]">
               {quotation.lineItems.map((item, index) => (
                 <li
@@ -371,6 +372,8 @@ export function QuotationPanel({
                 </li>
               ))}
             </ol>
+            <WoeSampleTotals items={quotation.lineItems} />
+            </>
           ) : (
             <div className="rounded-[4px_18px_18px_18px] bg-bubble px-4 py-3.5 text-[13.5px] leading-relaxed whitespace-pre-wrap text-bubble-foreground shadow-card ring-1 ring-success/15 transition-colors duration-300">
               <WhatsAppText text={whatsappMessage} />
@@ -399,6 +402,34 @@ export function QuotationPanel({
           )}
         </button>
       </div>
+    </div>
+  );
+}
+
+/** WOE: every sample type the quote needs, each once, with how many items need it. */
+function WoeSampleTotals({ items }: { items: QuotationLineItem[] }) {
+  const { samples, notSet } = sampleTotals(items);
+  if (samples.length === 0) return null;
+  const plural = (count: number) => `${count} item${count === 1 ? "" : "s"}`;
+  return (
+    <div className="mt-2.5 rounded-[14px] border border-primary/25 bg-card px-4 py-3">
+      <div className="mb-1.5 text-[11.5px] font-semibold tracking-wide text-muted-foreground uppercase">
+        Total samples · {samples.length} type{samples.length === 1 ? "" : "s"}
+      </div>
+      <ul className="space-y-1">
+        {samples.map((sample) => (
+          <li key={sample.name} className="flex items-center justify-between gap-3 text-[13px]">
+            <span className="font-semibold text-foreground">{sample.name}</span>
+            <span className="text-[12px] text-muted-foreground tabular-nums">{plural(sample.count)}</span>
+          </li>
+        ))}
+        {notSet > 0 ? (
+          <li className="flex items-center justify-between gap-3 text-[13px]">
+            <span className="text-muted-foreground">Sample type not set</span>
+            <span className="text-[12px] text-muted-foreground tabular-nums">{plural(notSet)}</span>
+          </li>
+        ) : null}
+      </ul>
     </div>
   );
 }

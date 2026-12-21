@@ -51,6 +51,37 @@ const REPLY_SECTIONS: { type: ServiceType; label: string; heading: string }[] = 
  */
 export type ReplyStyle = "detailed" | "summary" | "woe";
 
+export interface SampleTotals {
+  /** Each sample type to collect, in the order first needed, with how many items need it. */
+  samples: { name: string; count: number }[];
+  /** Items with no sample type in our records. */
+  notSet: number;
+}
+
+/**
+ * Every sample type the quote's items need — "SERUM + EDTA whole blood" is
+ * two — each once, counting the items that need it (the same type spelled in
+ * another case counts as one). For the team's WOE copy.
+ */
+export function sampleTotals(items: readonly Pick<QuotationLineItem, "sampleType">[]): SampleTotals {
+  const byKey = new Map<string, { name: string; count: number }>();
+  let notSet = 0;
+  for (const item of items) {
+    const parts = [...new Set((item.sampleType ?? "").split("+").map((part) => part.trim()).filter(Boolean))];
+    if (parts.length === 0) notSet += 1;
+    const seen = new Set<string>();
+    for (const part of parts) {
+      const key = part.toUpperCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const existing = byKey.get(key);
+      if (existing) existing.count += 1;
+      else byKey.set(key, { name: part, count: 1 });
+    }
+  }
+  return { samples: [...byKey.values()], notSet };
+}
+
 /** "On request" and the like — "Available" is the unremarkable default, never worth saying. */
 function availabilityNote(item: QuotationLineItem): string | null {
   return item.availability === "available" ? null : AVAILABILITY_LABELS[item.availability];
@@ -73,9 +104,18 @@ export function generateWhatsAppResponse(quotation: Quotation, style: ReplyStyle
   }
 
   if (style === "woe") {
-    return quotation.lineItems
-      .map((item, index) => WHATSAPP_TEMPLATES.woeLine(index + 1, item.name, item.code, item.sampleType?.trim() || null))
-      .join("\n");
+    const lines = quotation.lineItems.map((item, index) =>
+      WHATSAPP_TEMPLATES.woeLine(index + 1, item.name, item.code, item.sampleType?.trim() || null)
+    );
+    const totals = sampleTotals(quotation.lineItems);
+    if (totals.samples.length === 0) return lines.join("\n");
+    return [
+      ...lines,
+      "",
+      WHATSAPP_TEMPLATES.woeSampleHeading(totals.samples.length),
+      ...totals.samples.map((sample) => WHATSAPP_TEMPLATES.woeSampleLine(sample.name, sample.count)),
+      ...(totals.notSet > 0 ? [WHATSAPP_TEMPLATES.woeSampleNotSet(totals.notSet)] : []),
+    ].join("\n");
   }
 
   const currency = quotation.total.currency;

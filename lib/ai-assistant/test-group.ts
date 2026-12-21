@@ -9,7 +9,7 @@ import { buildSearchCandidates } from "@/lib/search/matching/build-search-candid
 import { rankResults } from "@/lib/search/matching/rank-results";
 import { queryVariants } from "@/lib/search/matching/query-variants";
 import { correctSpelling } from "./spell-correct";
-import { resolveNamedItems, testNameIn, UNKNOWN_TAT_REPLY, UNKNOWN_TAT_TEXT } from "./test-question";
+import { catalogNameIn, resolveNamedItems, testNameIn, UNKNOWN_TAT_REPLY, UNKNOWN_TAT_TEXT } from "./test-question";
 import { findPriced, suggestionKey, toSuggestion, type PricedCatalog, type PricedItem } from "./priced-catalog";
 import { customerName } from "./customer-labels";
 import type { AiAnswer, AiSuggestion, FastingInfo } from "@/types/ai-assistant";
@@ -81,7 +81,9 @@ export async function resolveTestGroup(rawQuestion: string, catalog: PricedCatal
   const notFound: string[] = [];
   const matched: PricedItem[][] = [];
   for (const piece of pieces) {
-    const name = cleanName(testNameIn(await correctSpelling(piece, catalog)));
+    const corrected = await correctSpelling(piece, catalog);
+    // "fasting blood sugar" stays whole: its words are question words too.
+    const name = catalogNameIn(corrected, catalog) ?? cleanName(testNameIn(corrected));
     if (!name) continue;
     // As typed, then the everyday-shorthand phrasings ("vit d" -> "vitamin d", "fbc" -> "hemogram").
     let items: PricedItem[] = [];

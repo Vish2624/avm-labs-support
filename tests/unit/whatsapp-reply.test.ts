@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { generateWhatsAppResponse, type ReplyStyle } from "@/lib/whatsapp/generate-response";
+import { generateWhatsAppResponse, sampleTotals, type ReplyStyle } from "@/lib/whatsapp/generate-response";
 import type { ServiceType } from "@/lib/constants/service-types";
 import type { Quotation, QuotationLineItem, QuotationTestLine } from "@/types/quotation";
 
@@ -194,9 +194,40 @@ test("the WOE list gives each item's sample type when it's known, and nothing in
   );
   assert.equal(
     generateWhatsAppResponse(q, "woe"),
-    "1. Test Alpha — *ZT1* — SERUM\n2. Test Beta — *ZT2*\n3. Test Gamma — *ZT3* — SERUM + EDTA whole blood"
+    [
+      "1. Test Alpha — *ZT1* — SERUM",
+      "2. Test Beta — *ZT2*",
+      "3. Test Gamma — *ZT3* — SERUM + EDTA whole blood",
+      "",
+      "*Total samples: 2 types*",
+      "• SERUM — 2 items",
+      "• EDTA whole blood — 1 item",
+      "• Sample type not set — 1 item",
+    ].join("\n")
   );
   for (const style of ["detailed", "summary"] as const) {
     assert.doesNotMatch(generateWhatsAppResponse(q, style), /SERUM|EDTA/);
   }
+});
+
+test("the sample totals count each type once per item, whatever its case", () => {
+  assert.deepEqual(
+    sampleTotals([
+      { sampleType: "SERUM + EDTA whole blood + URINE" },
+      { sampleType: "serum" },
+      { sampleType: "URINE + URINE" },
+      { sampleType: null },
+      { sampleType: "  " },
+    ]),
+    {
+      samples: [
+        { name: "SERUM", count: 2 },
+        { name: "EDTA whole blood", count: 1 },
+        { name: "URINE", count: 2 },
+      ],
+      notSet: 2,
+    }
+  );
+  // No sample types at all: no totals, and the WOE list stays as it was.
+  assert.deepEqual(sampleTotals([{ sampleType: null }]), { samples: [], notSet: 1 });
 });

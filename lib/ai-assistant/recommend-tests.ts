@@ -24,6 +24,7 @@ import {
   recordsReply,
   resolveNamedItems,
   testNameIn,
+  catalogNameIn,
   toDetailSuggestions,
 } from "./test-question";
 import type { ServiceType } from "@/lib/constants/service-types";
@@ -62,7 +63,7 @@ async function answerTestQuestion(
   "kind" | "lookupQuery" | "answer" | "reply" | "results" | "engine" | "sources" | "topic" | "intent"
 > | null> {
   let subject: TestQuestionSubject | null = forcedName ? (forcedSubject ?? "details") : detectSubject(question);
-  const name = forcedName ? normalizeQuery(forcedName) : testNameIn(question);
+  const name = forcedName ? normalizeQuery(forcedName) : (catalogNameIn(question, catalog) ?? testNameIn(question));
   if (!name) return null;
 
   // A package named in full ("lipid profile", "avm diabetic profile 1.2

@@ -88,6 +88,24 @@ export function detectSubject(question: string): TestQuestionSubject | null {
   return asked[0] ?? null;
 }
 
+/**
+ * A catalog item's full name inside the text when that name is made partly
+ * of question words — "Fasting Blood Sugar", "Complete Blood Count" — which
+ * testNameIn() would strip down to "sugar" or "count". Kept whole, it still
+ * names the test. The longest such name wins; null when there's none.
+ */
+export function catalogNameIn(text: string, catalog: PricedCatalog): string | null {
+  const padded = ` ${normalizeQuery(text)} `;
+  let best: string | null = null;
+  for (const item of catalog.items) {
+    const name = normalizeQuery(item.name);
+    const words = name.split(" ");
+    if (words.length < 2 || !words.some((word) => QUESTION_FILLER.has(word))) continue;
+    if (padded.includes(` ${name} `) && (!best || name.length > best.length)) best = name;
+  }
+  return best;
+}
+
 /** The test name left in a question once the question words are stripped: "does thyroid test need fasting" -> "thyroid". */
 export function testNameIn(question: string): string {
   return normalizeQuery(question)

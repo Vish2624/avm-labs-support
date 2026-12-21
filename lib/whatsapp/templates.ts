@@ -30,6 +30,10 @@ export const WHATSAPP_TEMPLATES = {
   // WOE (team only): name, code in WhatsApp bold, and the sample type when known.
   woeLine: (index: number, name: string, code: string, sampleType: string | null = null) =>
     sampleType ? `${index}. ${name} — *${code}* — ${sampleType}` : `${index}. ${name} — *${code}*`,
+  // WOE: the samples to collect for the whole quote, each type once.
+  woeSampleHeading: (count: number) => `*Total samples: ${count} type${count === 1 ? "" : "s"}*`,
+  woeSampleLine: (name: string, count: number) => `• ${name} — ${count} item${count === 1 ? "" : "s"}`,
+  woeSampleNotSet: (count: number) => `• Sample type not set — ${count} item${count === 1 ? "" : "s"}`,
   // A section's own total — only when the quote has both IST and OST.
   sectionTotal: (label: string, amount: string) => `${label} total: ${amount}`,
   // The one total of a quote with a single section.
