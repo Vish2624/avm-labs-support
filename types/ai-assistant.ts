@@ -45,6 +45,8 @@ interface AiSuggestionBase {
   fasting: FastingInfo | null;
   /** The samples to collect, one per specimen/tube (empty = not in our records). */
   samples: SampleNeed[];
+  /** The sample type as VSoft has it ("SERUM + EDTA whole blood"), when it's on the team's list. */
+  sampleType?: string | null;
 }
 
 export interface AiTestSuggestion extends AiSuggestionBase {

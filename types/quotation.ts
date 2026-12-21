@@ -15,6 +15,12 @@ interface QuotationLineBase {
   tatText: string;
   serviceType: ServiceType;
   availability: AvailabilityStatus;
+  /**
+   * Its sample type as VSoft has it ("SERUM", "EDTA whole blood"), for the
+   * team's WOE copy only. Added when the quote is put together; missing when
+   * the team's list has none.
+   */
+  sampleType?: string | null;
 }
 
 /** A single test, priced from its current `test_prices` row. */

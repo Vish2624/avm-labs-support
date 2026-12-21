@@ -27,8 +27,9 @@ export const WHATSAPP_TEMPLATES = {
     const line = availability ? `${index}. ${name} (${availability})` : `${index}. ${name}`;
     return includes ? `${line}\n   Includes: ${includes}` : line;
   },
-  // WOE (team only): name and code, the code in WhatsApp bold.
-  woeLine: (index: number, name: string, code: string) => `${index}. ${name} — *${code}*`,
+  // WOE (team only): name, code in WhatsApp bold, and the sample type when known.
+  woeLine: (index: number, name: string, code: string, sampleType: string | null = null) =>
+    sampleType ? `${index}. ${name} — *${code}* — ${sampleType}` : `${index}. ${name} — *${code}*`,
   // A section's own total — only when the quote has both IST and OST.
   sectionTotal: (label: string, amount: string) => `${label} total: ${amount}`,
   // The one total of a quote with a single section.

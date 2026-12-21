@@ -184,3 +184,19 @@ test('the reply never says "TAT not set"', () => {
     }
   }
 });
+
+test("the WOE list gives each item's sample type when it's known, and nothing in the customer replies", () => {
+  const withSample = (line: QuotationLineItem, sampleType: string | null) => ({ ...line, sampleType }) as QuotationLineItem;
+  const q = quotation(
+    withSample(testLine("ZT1", "Test Alpha", "24 hrs"), "SERUM"),
+    withSample(testLine("ZT2", "Test Beta", "24 hrs"), null),
+    withSample(testLine("ZT3", "Test Gamma", "24 hrs"), "SERUM + EDTA whole blood")
+  );
+  assert.equal(
+    generateWhatsAppResponse(q, "woe"),
+    "1. Test Alpha — *ZT1* — SERUM\n2. Test Beta — *ZT2*\n3. Test Gamma — *ZT3* — SERUM + EDTA whole blood"
+  );
+  for (const style of ["detailed", "summary"] as const) {
+    assert.doesNotMatch(generateWhatsAppResponse(q, style), /SERUM|EDTA/);
+  }
+});

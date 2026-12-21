@@ -99,7 +99,7 @@ export function QuotationPanel({
   // one price is the total — so Summary only appears from two items up.
   const canSummarize = quotation.lineItems.length > 1;
   const style = replyStyle === "summary" && !canSummarize ? "detailed" : replyStyle;
-  // WOE is the team's copy (name and code only) — never sent to the customer.
+  // WOE is the team's copy (name, code and sample type) — never sent to the customer.
   const woe = style === "woe";
   const whatsappMessage = whatsappReplies[style];
   // Lines playing their slide-out before they're actually removed.
@@ -353,7 +353,18 @@ export function QuotationPanel({
                   <span className="w-5 shrink-0 text-right text-[12px] font-medium text-muted-foreground tabular-nums">
                     {index + 1}.
                   </span>
-                  <span className="min-w-0 flex-1 text-[13.5px] leading-snug font-medium text-foreground">{item.name}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13.5px] leading-snug font-medium text-foreground">{item.name}</span>
+                    {/* The sample type from VSoft, so the team knows what to collect. */}
+                    <span
+                      className={cn(
+                        "mt-0.5 block text-[11.5px] leading-snug",
+                        item.sampleType ? "font-semibold text-foreground/75" : "text-muted-foreground"
+                      )}
+                    >
+                      {item.sampleType ? `Sample: ${item.sampleType}` : "Sample type not set"}
+                    </span>
+                  </span>
                   <span className="shrink-0 rounded-[7px] border border-primary/25 bg-primary/12 px-2 py-0.5 font-mono text-[12.5px] font-bold tracking-wide text-primary select-all">
                     {item.code}
                   </span>

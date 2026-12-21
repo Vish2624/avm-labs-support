@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeSamples, sampleForTest, sampleLabel } from "@/lib/ai-assistant/sample-guide";
+import { mergeSamples, sampleForTest, sampleLabel, samplesFromVsoft } from "@/lib/ai-assistant/sample-guide";
 
 test("a blood test uses the tube set on the website", () => {
   assert.equal(sampleForTest("XYZ", "Some Test", "Blood", "Heparin")?.tube, "Heparin");
@@ -33,4 +33,24 @@ test("samples merge by tube, blood tubes first", () => {
       ["Urine", ["Urine Routine"]],
     ]
   );
+});
+
+test("a VSoft sample type becomes the samples to collect, each part its own", () => {
+  const simple = (sampleType: string) => samplesFromVsoft(sampleType, "Test X").map(sampleLabel);
+  assert.deepEqual(simple("SERUM"), ["Blood, Serum tube (yellow/red top)"]);
+  assert.deepEqual(simple("EDTA whole blood"), ["Blood, EDTA tube (purple top)"]);
+  assert.deepEqual(simple("FASTING FLUORIDE"), ["Blood, Fluoride tube (grey top)"]);
+  assert.deepEqual(simple("SODIUM HEPARIN"), ["Blood, Heparin tube (green top)"]);
+  assert.deepEqual(simple("Citrate Plasma"), ["Blood, Citrate tube (blue top)"]);
+  assert.deepEqual(simple("URINE"), ["Urine, sterile container"]);
+  assert.deepEqual(simple("FFPE block"), ["FFPE block"]);
+  assert.deepEqual(simple("SERUM + EDTA whole blood + URINE + FASTING FLUORIDE"), [
+    "Blood, Serum tube (yellow/red top)",
+    "Blood, EDTA tube (purple top)",
+    "Urine, sterile container",
+    "Blood, Fluoride tube (grey top)",
+  ]);
+  assert.deepEqual(samplesFromVsoft("SERUM", "Test X")[0].tests, ["Test X"]);
+  assert.deepEqual(samplesFromVsoft(null, "Test X"), []);
+  assert.deepEqual(samplesFromVsoft("  ", "Test X"), []);
 });

@@ -47,7 +47,7 @@ const REPLY_SECTIONS: { type: ServiceType; label: string; heading: string }[] = 
 /**
  * - detailed: every test with its own price, by section, then the totals
  * - summary: the test names by section and the totals, offering the breakup on request
- * - woe: for the team, never the customer — each item's name and code, nothing else
+ * - woe: for the team, never the customer — each item's name, code and sample type, nothing else
  */
 export type ReplyStyle = "detailed" | "summary" | "woe";
 
@@ -73,7 +73,9 @@ export function generateWhatsAppResponse(quotation: Quotation, style: ReplyStyle
   }
 
   if (style === "woe") {
-    return quotation.lineItems.map((item, index) => WHATSAPP_TEMPLATES.woeLine(index + 1, item.name, item.code)).join("\n");
+    return quotation.lineItems
+      .map((item, index) => WHATSAPP_TEMPLATES.woeLine(index + 1, item.name, item.code, item.sampleType?.trim() || null))
+      .join("\n");
   }
 
   const currency = quotation.total.currency;

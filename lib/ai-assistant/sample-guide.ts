@@ -2,7 +2,35 @@ import type { SampleNeed, SampleTube } from "@/types/ai-assistant";
 
 /** Shown to the agent (never copied to the customer): what comes from our records and what doesn't. */
 export const SAMPLE_SOURCE_NOTE =
-  "Blood/urine, fasting, price and report time are from our records. The tube (EDTA, serum, fluoride…) is from our records once it's set on the website, otherwise general lab practice — confirm with the collection team if unsure.";
+  "Sample types are from VSoft (the team's sample type list). For a test not on that list, blood/urine is from the website and the tube is general lab practice — confirm with the collection team if unsure.";
+
+/** One part of a VSoft sample type ("SERUM", "EDTA whole blood", "FASTING FLUORIDE") as a sample. */
+function vsoftPart(part: string): Pick<SampleNeed, "specimen" | "tube"> {
+  const tubes: [RegExp, SampleTube][] = [
+    [/\bserum\b/i, "Serum"],
+    [/\bedta\b/i, "EDTA"],
+    [/\bfluoride\b/i, "Fluoride"],
+    [/\bheparin\b/i, "Heparin"],
+    [/\bcitrate/i, "Citrate"],
+  ];
+  const matched = tubes.filter(([pattern]) => pattern.test(part));
+  if (matched.length === 1) return { specimen: "Blood", tube: matched[0][1] };
+  if (matched.length === 0 && /^urine\b/i.test(part)) return { specimen: "Urine", tube: null };
+  // Anything else (FFPE block, tissue, DBS card…) is named as VSoft has it.
+  return { specimen: part, tube: null };
+}
+
+/**
+ * The samples a VSoft sample type asks for — "SERUM + EDTA whole blood +
+ * URINE" is three — each collecting `testName`. Empty when there's none.
+ */
+export function samplesFromVsoft(sampleType: string | null | undefined, testName: string): SampleNeed[] {
+  return (sampleType ?? "")
+    .split("+")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => ({ ...vsoftPart(part), tests: [testName] }));
+}
 
 /**
  * Which blood tube a test usually goes in, for tests the website hasn't set

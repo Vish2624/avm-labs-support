@@ -36,6 +36,7 @@ import type { Quotation } from "@/types/quotation";
 export type { WorkspaceTab };
 
 const EMPTY_TOKENS: string[] = [];
+const NO_SAMPLE_TYPES: Record<string, string> = {};
 
 /**
  * The Quote Builder: find tests (search, paste text/image, or the Support
@@ -48,6 +49,7 @@ export function WorkspaceClient({
   initialServiceType = "all",
   initialCatalogs = {},
   homeCollectionLimits = {},
+  sampleTypes = NO_SAMPLE_TYPES,
 }: {
   initialTab?: WorkspaceTab;
   initialServiceType?: ServiceTypeFilter;
@@ -55,6 +57,8 @@ export function WorkspaceClient({
   initialCatalogs?: Record<string, SearchCatalog>;
   /** Each location's free home collection limit (minor units), from the website's rules. */
   homeCollectionLimits?: Record<string, number>;
+  /** VSoft sample types by upper-cased test/profile code, for the WOE copy. */
+  sampleTypes?: Record<string, string>;
 }) {
   const {
     locationId,
@@ -277,7 +281,8 @@ export function WorkspaceClient({
   const quotation: Quotation = useMemo(
     () => ({
       locationId,
-      lineItems,
+      // Each line with its VSoft sample type, for the WOE copy.
+      lineItems: lineItems.map((item) => ({ ...item, sampleType: sampleTypes[item.code.trim().toUpperCase()] ?? null })),
       customerName,
       total: sumMoney(
         lineItems.map((item) => item.price),
@@ -290,7 +295,7 @@ export function WorkspaceClient({
           item.price.amount >= homeCollectionLimits[locationId]
       ),
     }),
-    [locationId, lineItems, customerName, selectedLocation, homeCollectionLimits]
+    [locationId, lineItems, customerName, selectedLocation, homeCollectionLimits, sampleTypes]
   );
   const whatsappReplies = useMemo(
     () => ({

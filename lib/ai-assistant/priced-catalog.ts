@@ -5,10 +5,11 @@ import { getCurrentPricesForSearch } from "@/lib/database/prices";
 import { hydrateProfileTests } from "@/lib/profiles/hydrate-profile-tests";
 import { dedupeProfilesByName } from "@/lib/profiles/dedupe-profiles";
 import { fastingForPackage, fastingForTest, fastingFromRecord } from "./fasting-guide";
-import { mergeSamples, sampleForTest } from "./sample-guide";
+import { loadSampleTypes, sampleTypeKey } from "@/lib/database/sample-types";
+import { mergeSamples, sampleForTest, samplesFromVsoft } from "./sample-guide";
 import { isPackage } from "@/lib/search/matching/is-package-name";
 import type { ServiceType } from "@/lib/constants/service-types";
-import type { AiRelevanceLevel, AiSuggestion } from "@/types/ai-assistant";
+import type { AiRelevanceLevel, AiSuggestion, SampleNeed } from "@/types/ai-assistant";
 
 /**
  * A catalog test or package with its current price at the agent's location,
@@ -40,12 +41,22 @@ export async function loadPricedCatalog(
   locationId: string,
   serviceTypes: readonly ServiceType[]
 ): Promise<PricedCatalog> {
-  const [tests, profiles, collection, profileFasting] = await Promise.all([
+  const [tests, profiles, collection, profileFasting, sampleTypes] = await Promise.all([
     listActiveTests(),
     listActiveProfilesWithTests(locationId),
     listTestCollection(),
     listProfileFasting(),
+    loadSampleTypes(),
   ]);
+  const vsoftSample = (code: string) => sampleTypes[sampleTypeKey(code)] ?? null;
+  // A test's samples: its VSoft sample type when the team's list has it,
+  // else the website's blood/urine with the usual tube.
+  const testSamples = (code: string, name: string, testId: string): SampleNeed[] => {
+    const fromVsoft = samplesFromVsoft(vsoftSample(code), name);
+    if (fromVsoft.length > 0) return fromVsoft;
+    const fromWebsite = sampleForTest(code, name, collection.get(testId)?.sample ?? null, collection.get(testId)?.tube);
+    return fromWebsite ? [fromWebsite] : [];
+  };
   const testIds = tests.map((test) => test.id);
   const profileIds = profiles.map(({ profile }) => profile.id);
 
@@ -71,9 +82,8 @@ export async function loadPricedCatalog(
         availability: price.availability,
         serviceType: price.serviceType,
         fasting: fastingFromRecord(collection.get(test.id)?.fasting, fastingForTest(test.code)),
-        samples: [sampleForTest(test.code, test.officialName, collection.get(test.id)?.sample ?? null, collection.get(test.id)?.tube)].filter(
-          (sample) => sample !== null
-        ),
+        samples: testSamples(test.code, test.officialName, test.id),
+        sampleType: vsoftSample(test.code),
       });
     }
   }
@@ -114,9 +124,13 @@ export async function loadPricedCatalog(
         ),
         roster.filter((test) => collection.get(test.testId)?.fasting).map((test) => test.officialName)
       ),
-      samples: mergeSamples(
-        roster.flatMap((test) => sampleForTest(test.code, test.officialName, collection.get(test.testId)?.sample ?? null, collection.get(test.testId)?.tube) ?? [])
-      ),
+      // Each test's own sample, so the answer can say which tube is for which
+      // test; the profile's own VSoft sample type when none of them has one.
+      samples: (() => {
+        const fromTests = mergeSamples(roster.flatMap((test) => testSamples(test.code, test.officialName, test.testId)));
+        return fromTests.length > 0 ? fromTests : samplesFromVsoft(vsoftSample(code), name);
+      })(),
+      sampleType: vsoftSample(code),
     });
   }
 

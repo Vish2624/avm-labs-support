@@ -102,11 +102,13 @@ Reply with ONLY this JSON object, no markdown:
 /** Every test, profile and package Gemini may recommend from. */
 function catalogListing(catalog: PricedCatalog): string {
   return catalog.items
-    .map((item) =>
-      item.kind === "package"
-        ? `${item.code} | ${item.name} | package: ${item.tests.map((test) => test.officialName).join(", ")}`
-        : `${item.code} | ${item.name}`
-    )
+    .map((item) => {
+      // Our sample type (VSoft) when the team's list has it.
+      const sample = item.sampleType ? ` | sample: ${item.sampleType}` : "";
+      return item.kind === "package"
+        ? `${item.code} | ${item.name}${sample} | package: ${item.tests.map((test) => test.officialName).join(", ")}`
+        : `${item.code} | ${item.name}${sample}`;
+    })
     .join("\n");
 }
 
@@ -194,7 +196,11 @@ const RECORD_FASTING = { yes: "fasting required", recommended: "fasting preferre
 function labRecords(item: AiSuggestion): string {
   const facts = [
     item.fasting ? RECORD_FASTING[item.fasting.required] : null,
-    item.samples.length > 0 ? `sample: ${[...new Set(item.samples.map((sample) => sample.specimen))].join(" and ")}` : null,
+    item.sampleType
+      ? `sample: ${item.sampleType}`
+      : item.samples.length > 0
+        ? `sample: ${[...new Set(item.samples.map((sample) => sample.specimen))].join(" and ")}`
+        : null,
   ].filter(Boolean);
   return facts.length > 0 ? ` — our lab: ${facts.join("; ")}` : "";
 }
@@ -330,7 +336,7 @@ function recommendationReply(topic: string | null, results: AiSuggestion[]): str
  */
 export async function recommendWithGemini(question: string, catalog: PricedCatalog): Promise<GeminiResult> {
   const { text, sources } = await callGemini(
-    `${INSTRUCTIONS}\n\nCATALOG (code | name):\n${catalogListing(catalog)}`,
+    `${INSTRUCTIONS}\n\nCATALOG (code | name | sample: our sample type, when known):\n${catalogListing(catalog)}`,
     `Customer question: ${question}`
   );
   const json = parseJson(text);
