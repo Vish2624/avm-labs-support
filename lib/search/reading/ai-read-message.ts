@@ -4,6 +4,7 @@ import { browseProfiles, browseTests } from "../catalog/browse-catalog";
 import { isPackage } from "../matching/is-package-name";
 import { listActiveAliases } from "@/lib/database/aliases";
 import { dropNotAMatch } from "./not-a-match";
+import { replyLines } from "./reply-lines";
 
 /** Other names listed per test in the readers' catalog — enough for the common ones, without bloating the prompt. */
 const MAX_LISTED_ALIASES = 4;
@@ -197,14 +198,6 @@ export async function aiSearchCatalog(
   )
     .slice(0, MAX_SEARCH_PICKS)
     .join("\n");
-}
-
-/** Gemini's reply as trimmed lines, stray list markers removed — codes can start with a digit ("17OH"). */
-function replyLines(reply: string): string[] {
-  return reply
-    .split(/\r?\n/)
-    .map((line) => line.replace(/^(?:[-*•]\s*|\d+[.)]\s+)/, "").trim())
-    .filter(Boolean);
 }
 
 /**

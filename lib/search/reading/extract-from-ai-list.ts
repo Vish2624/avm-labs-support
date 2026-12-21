@@ -41,17 +41,23 @@ export async function extractFromAiList(
   // Count is there — is one of the items that test answers, not a miss.
   const readIds = new Set(detected.map((result) => result.testId));
   const stillMissing: string[] = [];
+  // A test we have but don't price here ("urine routine" in Khobar) is
+  // "not offered here", not "not in our list" — the rule-based reader knows.
+  const notOffered = [...fromCodes.notOffered];
   aiList.notListed.forEach((name, i) => {
     if (recognised[i]) return;
     const rules = fromNames[i];
     const covered =
       readByRules(i) && rules.detected.every((result) => Boolean(result.includedParameter) && readIds.has(result.testId));
     if (covered) detected.push(...rules.detected);
-    else stillMissing.push(name);
+    else if (rules.detected.length === 0 && rules.unmatched.length === 0 && rules.notOffered.length > 0) {
+      for (const test of rules.notOffered) if (!notOffered.some((known) => known.code === test.code)) notOffered.push(test);
+    } else stillMissing.push(name);
   });
 
   return {
     ...fromCodes,
+    notOffered,
     detected: mergeByTest(detected),
     packages: fromCodes.packages.filter(({ result }) => !isPackage(result)),
     unmatched: [...new Set([...fromCodes.unmatched, ...stillMissing])],
