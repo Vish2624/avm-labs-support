@@ -311,7 +311,7 @@ export function QuotationPanel({
                     ...(canSummarize
                       ? ([{ value: "summary", label: "Summary", hint: "Test names by section, with the IST, OST and grand totals" }] as const)
                       : []),
-                    { value: "woe", label: "WOE", hint: "For the team: each test's name and code — not for the customer" },
+                    { value: "woe", label: "WOE", hint: "For the team: each test's name, code and sample type — not for the customer" },
                   ] as const
                 ).map(({ value, label, hint }) => (
                   <button
