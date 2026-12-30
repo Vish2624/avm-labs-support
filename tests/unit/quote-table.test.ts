@@ -40,6 +40,20 @@ test("one numbered row per test: IST, then OST, then the missing ones", () => {
   assert.deepEqual(table.notes, []);
 });
 
+test("a quote with only IST or only OST tests leaves the other's columns out", () => {
+  const only = (type: ServiceType) => buildQuoteTable(quote([line("a", "Test Alpha", type, 10_000)]), fasting, ["Unknown Test"]);
+  for (const [type, label, other] of [["in_house", "IST", "OST"], ["outsource", "OST", "IST"]] as const) {
+    const table = only(type);
+    assert.deepEqual(table.headings, ["TEST NAMES", `${label} TESTS`, "PRICES", "FASTING", "MISSING TESTS", "GRAND TOTAL"]);
+    assert.deepEqual(table.rows, [
+      ["1", "Test Alpha", "100.00 AED", "Yes (9–12 hours)", ""],
+      ["2", "", "", "", "Unknown Test"],
+    ]);
+    assert.deepEqual(table.totals, ["", "", "TOTAL 100.00 AED", "", ""]);
+    assert.ok(!quoteTableHtml(table).includes(other) && !quoteTableText(table).includes(other));
+  }
+});
+
 test("copied as text: every row has the same eight columns", () => {
   const lines = quoteTableText(buildQuoteTable(mixed, fasting)).split("\n");
   assert.equal(lines.length, 5);

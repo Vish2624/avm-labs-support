@@ -1,4 +1,4 @@
-import { QUOTE_TABLE_HEADINGS, type QuoteTable } from "@/lib/whatsapp/quote-table";
+import type { QuoteTable } from "@/lib/whatsapp/quote-table";
 
 // The quote's table drawn as a picture (WhatsApp can't show a pasted table).
 // Black on white whatever the app's theme, at 2x so it stays sharp on phones.
@@ -10,8 +10,9 @@ const PAD_Y = 7;
 const LINE = 20;
 const FONT = '15px Calibri, "Segoe UI", Arial, sans-serif';
 const BOLD = `bold ${FONT}`;
-/** Longest a column's text runs before it wraps, in the headings' order. */
-const MAX_TEXT = [100, 240, 150, 240, 150, 150, 200, 160];
+/** Longest a column's text runs before it wraps, by its heading. */
+const MAX_TEXT: Record<string, number> = { "IST TESTS": 240, "OST TESTS": 240, "MISSING TESTS": 200 };
+const MAX_TEXT_OTHER = 160;
 
 function wrap(context: CanvasRenderingContext2D, text: string, width: number): string[] {
   const lines: string[] = [];
@@ -37,18 +38,18 @@ function wrap(context: CanvasRenderingContext2D, text: string, width: number): s
   return lines;
 }
 
-export function quoteTableImage({ rows, totals, grandTotal, notes }: QuoteTable): Promise<Blob> {
+export function quoteTableImage({ headings, rows, totals, grandTotal, notes }: QuoteTable): Promise<Blob> {
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
   if (!context) return Promise.reject(new Error("This browser can't draw the picture"));
 
   const body = [
-    { cells: [...QUOTE_TABLE_HEADINGS] as string[], bold: true },
+    { cells: headings, bold: true },
     ...rows.map((cells) => ({ cells, bold: false })),
     { cells: totals, bold: true },
   ];
-  const last = QUOTE_TABLE_HEADINGS.length - 1;
-  const widths = QUOTE_TABLE_HEADINGS.map((_, column) => {
+  const last = headings.length - 1;
+  const widths = headings.map((heading, column) => {
     const texts = body.map(({ cells, bold }) => ({ text: cells[column] ?? "", bold }));
     if (column === last) texts.push({ text: grandTotal, bold: true });
     const widest = Math.max(
@@ -57,7 +58,7 @@ export function quoteTableImage({ rows, totals, grandTotal, notes }: QuoteTable)
         return context.measureText(text).width;
       })
     );
-    return Math.ceil(Math.min(widest, MAX_TEXT[column])) + 1 + PAD_X * 2;
+    return Math.ceil(Math.min(widest, MAX_TEXT[heading] ?? MAX_TEXT_OTHER)) + 1 + PAD_X * 2;
   });
   const laidOut = body.map(({ cells, bold }) => {
     context.font = bold ? BOLD : FONT;

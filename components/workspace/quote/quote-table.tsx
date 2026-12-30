@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CopyIcon, ImageIcon } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { QUOTE_TABLE_HEADINGS, quoteTableHtml, quoteTableText, type QuoteTable } from "@/lib/whatsapp/quote-table";
+import { quoteTableHtml, quoteTableText, type QuoteTable } from "@/lib/whatsapp/quote-table";
 import { quoteTableImage } from "./quote-table-image";
 
 /** The quote's Table copy as it will look, and the box for tests we couldn't offer. */
@@ -28,10 +28,10 @@ export function QuoteTablePreview({
         tabIndex={0}
         className="overflow-x-auto rounded-[10px] border border-border bg-white p-2.5 text-black"
       >
-        <table className="w-full min-w-[820px] border-collapse border-2 border-black text-[12px] leading-snug">
+        <table className={cn(table.headings.length > 6 ? "min-w-[820px]" : "min-w-[600px]", "w-full border-collapse border-2 border-black text-[12px] leading-snug")}>
           <thead>
             <tr className="border-b-2 border-black">
-              {QUOTE_TABLE_HEADINGS.map((heading, column) => (
+              {table.headings.map((heading, column) => (
                 <th key={column} scope="col" className="border-x-2 border-black px-2 py-1.5 font-bold whitespace-nowrap">
                   {heading}
                 </th>

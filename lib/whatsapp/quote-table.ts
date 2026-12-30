@@ -11,21 +11,13 @@ import { WHATSAPP_TEMPLATES } from "./templates";
  * The quote as a table, in the team's own layout: one numbered row per test
  * asked for, its name and price under IST or OST, whether it needs fasting,
  * and the tests we couldn't offer; then the IST and OST totals, with the
- * grand total down the last column. One model feeds the preview, the copied
+ * grand total down the last column. A quote with no IST tests has no IST
+ * columns, and the same for OST. One model feeds the preview, the copied
  * table and the copied picture, so the three always match.
  */
-export const QUOTE_TABLE_HEADINGS = [
-  "TEST NAMES",
-  "IST TESTS",
-  "PRICES",
-  "OST TESTS",
-  "PRICES",
-  "FASTING",
-  "MISSING TESTS",
-  "GRAND TOTAL",
-] as const;
-
 export interface QuoteTable {
+  /** Every column's heading, the grand total last. */
+  headings: string[];
   /** Every column but the grand total, which spans all the rows. */
   rows: string[][];
   /** The last row: "TOTAL 175.00 AED" under each PRICES column. */
@@ -69,14 +61,31 @@ export function buildQuoteTable(
     item.availability === "available" ? item.name : `${item.name} (${AVAILABILITY_LABELS[item.availability]})`;
   const fastingOf = (item: QuotationLineItem) => fastingLabel(fasting[lineItemKey(item)]);
 
+  // Only the sections the quote has get their two columns.
+  const sections = [
+    { heading: "IST TESTS", items: ist },
+    { heading: "OST TESTS", items: ost },
+  ].filter((section) => section.items.length > 0);
   const cells = [
-    ...ist.map((item) => [nameOf(item), formatCurrency(item.price), "", "", fastingOf(item), ""]),
-    ...ost.map((item) => ["", "", nameOf(item), formatCurrency(item.price), fastingOf(item), ""]),
-    ...missing.map((name) => ["", "", "", "", "", name]),
+    ...sections.flatMap((section) =>
+      section.items.map((item) => [
+        ...sections.flatMap((column) => (column === section ? [nameOf(item), formatCurrency(item.price)] : ["", ""])),
+        fastingOf(item),
+        "",
+      ])
+    ),
+    ...missing.map((name) => [...sections.flatMap(() => ["", ""]), "", name]),
   ];
   return {
+    headings: [
+      "TEST NAMES",
+      ...sections.flatMap((section) => [section.heading, "PRICES"]),
+      "FASTING",
+      "MISSING TESTS",
+      "GRAND TOTAL",
+    ],
     rows: cells.map((row, index) => [String(index + 1), ...row]),
-    totals: ["", "", totalOf(ist), "", totalOf(ost), "", ""],
+    totals: ["", ...sections.flatMap((section) => ["", totalOf(section.items)]), "", ""],
     grandTotal: formatCurrency(quotation.total),
     notes: [
       ...(quotation.freeHomeCollection ? [WHATSAPP_TEMPLATES.freeHomeCollection] : []),
@@ -86,10 +95,10 @@ export function buildQuoteTable(
 }
 
 /** Tab-separated, for where only plain text can be pasted. */
-export function quoteTableText({ rows, totals, grandTotal, notes }: QuoteTable): string {
+export function quoteTableText({ headings, rows, totals, grandTotal, notes }: QuoteTable): string {
   const clean = (cell: string) => cell.replace(/\s+/g, " ");
   return [
-    [...QUOTE_TABLE_HEADINGS],
+    headings,
     ...rows.map((row) => [...row, ""]),
     [...totals, grandTotal],
     ...notes.map((note) => [note]),
@@ -102,14 +111,14 @@ const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** A real table for Excel, Word and email: styles are inline because those drop style sheets. */
-export function quoteTableHtml({ rows, totals, grandTotal, notes }: QuoteTable): string {
+export function quoteTableHtml({ headings, rows, totals, grandTotal, notes }: QuoteTable): string {
   const base = "border:1px solid #000;padding:4px 8px;font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#000;";
   const cell = (text: string, style = "") => `<td style="${base}${style}">${escapeHtml(text)}</td>`;
   const row = (cells: string[]) => `<tr>${cells.join("")}</tr>`;
   const grand = `<td rowspan="${rows.length + 1}" style="${base}font-weight:bold;text-align:center;vertical-align:middle;">${escapeHtml(grandTotal)}</td>`;
   return [
     '<table style="border-collapse:collapse;">',
-    row(QUOTE_TABLE_HEADINGS.map((heading) => `<th style="${base}font-weight:bold;text-align:center;">${heading}</th>`)),
+    row(headings.map((heading) => `<th style="${base}font-weight:bold;text-align:center;">${heading}</th>`)),
     ...rows.map((cells, index) =>
       row([...cells.map((text, column) => cell(text, column === 0 ? "text-align:right;" : "")), ...(index === 0 ? [grand] : [])])
     ),
