@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CopyIcon, ReceiptTextIcon, Trash2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,9 @@ import type { ServiceType } from "@/lib/constants/service-types";
 import { lineItemKey, type Quotation, type QuotationLineItem } from "@/types/quotation";
 import { hasKsaVat, sampleTotals, type ReplyStyle } from "@/lib/whatsapp/generate-response";
 import { WHATSAPP_TEMPLATES } from "@/lib/whatsapp/templates";
+import { buildQuoteTable, missingTestNames } from "@/lib/whatsapp/quote-table";
+import type { FastingInfo } from "@/types/ai-assistant";
+import { QuoteTableCopyButtons, QuoteTablePreview } from "./quote-table";
 import { isPackage } from "@/lib/search/matching/is-package-name";
 
 // The quote shows no report times: the section a line sits in already says
@@ -70,6 +73,9 @@ function WhatsAppText({ text }: { text: string }) {
   );
 }
 
+/** The reply styles, plus the quote as a table (copied as a table or a picture). */
+type CopyStyle = ReplyStyle | "table";
+
 /** Length of a line's slide-out (matches avm-item-out in globals.css). */
 const EXIT_MS = 260;
 
@@ -81,6 +87,9 @@ export function QuotationPanel({
   locationLabel,
   customerName,
   onCustomerNameChange,
+  fasting,
+  missingTests,
+  onMissingTestsChange,
   onRemove,
   onClear,
 }: {
@@ -90,18 +99,27 @@ export function QuotationPanel({
   locationLabel: string | null;
   customerName: string;
   onCustomerNameChange: (name: string) => void;
+  /** Fasting by lineItemKey(), for the Table copy. */
+  fasting: Record<string, FastingInfo>;
+  /** Tests asked for that we couldn't offer, one per line, for the Table copy. */
+  missingTests: string;
+  onMissingTestsChange: (text: string) => void;
   onRemove: (item: QuotationLineItem) => void;
   onClear: () => void;
 }) {
   const [copiedMessage, setCopiedMessage] = useState<string | null>(null);
-  const [replyStyle, setReplyStyle] = useState<ReplyStyle>("detailed");
+  const [replyStyle, setReplyStyle] = useState<CopyStyle>("detailed");
   // A single item (test, component or profile) has nothing to summarize — its
   // one price is the total — so Summary only appears from two items up.
   const canSummarize = quotation.lineItems.length > 1;
   const style = replyStyle === "summary" && !canSummarize ? "detailed" : replyStyle;
   // WOE is the team's copy (name, code and sample type) — never sent to the customer.
   const woe = style === "woe";
-  const whatsappMessage = whatsappReplies[style];
+  const whatsappMessage = style === "table" ? "" : whatsappReplies[style];
+  const table = useMemo(
+    () => buildQuoteTable(quotation, fasting, missingTestNames(missingTests)),
+    [quotation, fasting, missingTests]
+  );
   // Lines playing their slide-out before they're actually removed.
   const [leaving, setLeaving] = useState<Set<string>>(() => new Set());
 
@@ -302,7 +320,7 @@ export function QuotationPanel({
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex min-w-0 flex-wrap items-center gap-2.5">
               <h2 className="text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-muted-foreground uppercase">
-                {woe ? "For the team" : "Reply to send"}
+                {woe ? "For the team" : style === "table" ? "Quotation table" : "Reply to send"}
               </h2>
               <div role="radiogroup" aria-label="Reply style" className="flex rounded-full bg-muted p-1">
                 {(
@@ -312,6 +330,7 @@ export function QuotationPanel({
                       ? ([{ value: "summary", label: "Summary", hint: "Test names by section, with the IST, OST and grand totals" }] as const)
                       : []),
                     { value: "woe", label: "WOE", hint: "For the team: each test's name, code and sample type — not for the customer" },
+                    { value: "table", label: "Table", hint: "The quote as a table: copy it as a table or as an image" },
                   ] as const
                 ).map(({ value, label, hint }) => (
                   <button
@@ -333,15 +352,18 @@ export function QuotationPanel({
                 ))}
               </div>
             </div>
-            <input
+            {/* The table has no greeting, so no name to ask for. */}
+            {style !== "table" ? <input
               value={customerName}
               onChange={(event) => onCustomerNameChange(event.target.value)}
               placeholder="Customer name (optional)"
               aria-label="Customer name"
               className="h-9 w-[200px] max-w-full min-w-0 rounded-xl border border-input bg-card px-3 text-[12.5px] shadow-card outline-none transition-[border-color,box-shadow] duration-200 focus:border-primary focus:ring-4 focus:ring-primary/12"
-            />
+            /> : null}
           </div>
-          {woe ? (
+          {style === "table" ? (
+            <QuoteTablePreview table={table} missingTests={missingTests} onMissingTestsChange={onMissingTestsChange} />
+          ) : woe ? (
             // Shown as a list with each code highlighted, then the samples to
             // collect for the whole quote; Copy WOE copies the same as text.
             <>
@@ -382,7 +404,7 @@ export function QuotationPanel({
         </div>
       </div>
       <div className="shrink-0 border-t border-border px-7 pt-3.5 pb-5">
-        <button
+        {style === "table" ? <QuoteTableCopyButtons table={table} /> : <button
           type="button"
           onClick={handleCopy}
           className={cn(
@@ -400,7 +422,7 @@ export function QuotationPanel({
               {woe ? "Copy WOE" : "Copy reply"}
             </span>
           )}
-        </button>
+        </button>}
       </div>
     </div>
   );

@@ -23,6 +23,7 @@ import { usePersistedInputs } from "./use-persisted-inputs";
 import { useWorkspaceShortcuts } from "./use-workspace-shortcuts";
 import type { SearchCatalog } from "@/lib/search/catalog/search-catalog";
 import { sumMoney } from "@/lib/pricing/money";
+import { missingTestNames } from "@/lib/whatsapp/quote-table";
 import { generateWhatsAppResponse } from "@/lib/whatsapp/generate-response";
 import { parametersOf } from "@/lib/search/reading/included-parameters";
 import type { ServiceTypeFilter } from "@/lib/constants/service-types";
@@ -32,11 +33,14 @@ import { writeParamToUrl, writeTabToUrl } from "@/lib/utils/url-tab";
 import type { SearchTestResult } from "@/types/search";
 import type { ProfileSearchResult, ProfileSuggestion } from "@/types/profile";
 import type { Quotation } from "@/types/quotation";
+import type { FastingInfo } from "@/types/ai-assistant";
+import { calculatedIsOrderable } from "./search/calculated-result-card";
 
 export type { WorkspaceTab };
 
 const EMPTY_TOKENS: string[] = [];
 const NO_SAMPLE_TYPES: Record<string, string> = {};
+const NO_FASTING: Record<string, FastingInfo> = {};
 
 /**
  * The Quote Builder: find tests (search, paste text/image, or the Support
@@ -50,6 +54,7 @@ export function WorkspaceClient({
   initialCatalogs = {},
   homeCollectionLimits = {},
   sampleTypes = NO_SAMPLE_TYPES,
+  fasting = NO_FASTING,
 }: {
   initialTab?: WorkspaceTab;
   initialServiceType?: ServiceTypeFilter;
@@ -59,6 +64,8 @@ export function WorkspaceClient({
   homeCollectionLimits?: Record<string, number>;
   /** VSoft sample types by upper-cased test/profile code, for the WOE copy. */
   sampleTypes?: Record<string, string>;
+  /** Fasting by quote line key, for the Table copy. */
+  fasting?: Record<string, FastingInfo>;
 }) {
   const {
     locationId,
@@ -71,6 +78,8 @@ export function WorkspaceClient({
     clear,
     customerName,
     setCustomerName,
+    missingTests,
+    setMissingTests,
   } = useQuote();
   const locationName = selectedLocation?.name ?? null;
 
@@ -178,7 +187,25 @@ export function WorkspaceClient({
     if (tab === "search") searchInputRef.current?.focus();
   }
 
+  // Adding from a pasted message makes that message part of the quote, so the
+  // tests in it we couldn't offer join the Table copy's missing tests. Once
+  // per message and quote: a name the agent takes off the list stays off.
+  const notedMessage = useRef<string[] | null>(null);
+  function noteMissingTests() {
+    if (tab !== "paste" || extraction.loading) return;
+    if (lineItems.length > 0 && notedMessage.current === extraction.unmatched) return;
+    notedMessage.current = extraction.unmatched;
+    const names = [
+      ...extraction.unmatched,
+      // With IST or OST picked, "not offered" may only mean it's the other type.
+      ...(serviceTypeFilter === "all" ? extraction.notOffered.map((test) => test.officialName) : []),
+      ...(extraction.calculated ?? []).filter((result) => !calculatedIsOrderable(result)).map((result) => result.officialName),
+    ];
+    if (names.length > 0) setMissingTests(missingTestNames([missingTests, ...names].join("\n")).join("\n"));
+  }
+
   function handleAdd(result: SearchTestResult) {
+    noteMissingTests();
     addLineItem(toTestLine(result));
     // Still added (the agent may be quoting ahead), but flagged right away.
     if (result.availability !== "available") {
@@ -189,12 +216,16 @@ export function WorkspaceClient({
   // `note`: what's still to check after adding them ("Still to check below: 2 profiles").
   function handleAddMany(results: SearchTestResult[], note?: string) {
     if (results.length === 0) return;
+    noteMissingTests();
     addLineItems(results.map(toTestLine));
     toast.success(`${results.length} test${results.length === 1 ? "" : "s"} added`, note ? { description: note } : undefined);
   }
 
   const removeTest = (testId: string) => removeLineItem({ kind: "test", testId });
-  const addPackage = (result: ProfileSearchResult | ProfileSuggestion) => applyPackage(toPackageLine(result));
+  const addPackage = (result: ProfileSearchResult | ProfileSuggestion) => {
+    noteMissingTests();
+    applyPackage(toPackageLine(result));
+  };
   const removePackage = (profileId: string) => removeLineItem({ kind: "package", profileId });
 
   // Enter in the search box adds the top result that isn't already in the
@@ -474,6 +505,9 @@ export function WorkspaceClient({
             locationLabel={locationLabel}
             customerName={customerName}
             onCustomerNameChange={setCustomerName}
+            fasting={fasting}
+            missingTests={missingTests}
+            onMissingTestsChange={setMissingTests}
             onRemove={(item) => removeLineItem(lineKey(item))}
             onClear={clear}
           />

@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { listActiveLocations } from "@/lib/database/locations";
 import { loadHomeCollectionLimits } from "@/lib/database/website-catalog";
 import { loadSampleTypes } from "@/lib/database/sample-types";
+import { loadFasting } from "@/lib/ai-assistant/load-fasting";
 import { NoLocations } from "@/components/layout/no-locations";
 import { WorkspaceClient, type WorkspaceTab } from "@/components/workspace/workspace-client";
 import { pickTab } from "@/lib/utils/url-tab";
@@ -29,7 +30,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   const saved = cookieStore.get(LOCATION_COOKIE)?.value;
   const locationId = locations.find((location) => location.id === saved)?.id ?? locations[0].id;
   const serviceTypes = initialServiceType === "all" ? SERVICE_TYPES : [initialServiceType];
-  const [initialCatalogs, homeCollectionLimits, sampleTypes] = await Promise.all([
+  const [initialCatalogs, homeCollectionLimits, sampleTypes, fasting] = await Promise.all([
     Promise.all(
       serviceTypes.map(async (serviceType) => [
         searchCatalogUrl(locationId, serviceType),
@@ -38,6 +39,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     ).then((entries): Record<string, SearchCatalog> => Object.fromEntries(entries)),
     loadHomeCollectionLimits(locations),
     loadSampleTypes(),
+    loadFasting(),
   ]);
 
   return (
@@ -47,6 +49,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
       initialCatalogs={initialCatalogs}
       homeCollectionLimits={homeCollectionLimits}
       sampleTypes={sampleTypes}
+      fasting={fasting}
     />
   );
 }

@@ -27,6 +27,9 @@ interface QuoteContextValue {
   clear: () => void;
   customerName: string;
   setCustomerName: (name: string) => void;
+  /** Tests asked for that we couldn't offer, one per line — for the Table copy. Cleared with the quote. */
+  missingTests: string;
+  setMissingTests: (text: string) => void;
 }
 
 const QuoteContext = createContext<QuoteContextValue | null>(null);
@@ -50,6 +53,7 @@ export function QuoteProvider({
   const [locationId, setLocationIdState] = useState(initialLocationId ?? locations[0]?.id ?? "");
   const [lineItems, setLineItems] = useState<QuotationLineItem[]>([]);
   const [customerName, setCustomerName] = useState("");
+  const [missingTests, setMissingTests] = useState("");
 
   const persistLocation = useCallback((id: string) => {
     setLocationIdState(id);
@@ -79,7 +83,7 @@ export function QuoteProvider({
       const switched = location ? `Switched to ${location.name} · prices in ${location.currencyCode}` : "Location changed";
       // A quote is priced in one location's currency, so it can't carry over:
       // ask first, and keep a way back.
-      const previous = { locationId, lineItems, customerName };
+      const previous = { locationId, lineItems, customerName, missingTests };
       if (lineItems.length > 0) {
         const count = `${lineItems.length} item${lineItems.length === 1 ? "" : "s"}`;
         if (!window.confirm(`Switch to ${location?.name ?? "this location"}? The quotation (${count}) will be cleared, because its prices are in the current location's currency.`)) {
@@ -93,6 +97,7 @@ export function QuoteProvider({
       }
       setLineItems([]);
       setCustomerName("");
+      setMissingTests("");
       toast.success(switched, {
         description: "Quotation cleared",
         action: {
@@ -101,11 +106,12 @@ export function QuoteProvider({
             persistLocation(previous.locationId);
             setLineItems(previous.lineItems);
             setCustomerName(previous.customerName);
+            setMissingTests(previous.missingTests);
           },
         },
       });
     },
-    [locationId, locations, lineItems, customerName, persistLocation]
+    [locationId, locations, lineItems, customerName, missingTests, persistLocation]
   );
 
   // The quote survives a page reload in this browser tab (sessionStorage —
@@ -118,11 +124,13 @@ export function QuoteProvider({
         locationId?: string;
         lineItems?: QuotationLineItem[];
         customerName?: string;
+        missingTests?: string;
       } | null;
       if (saved && saved.locationId === locationId && Array.isArray(saved.lineItems)) {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore of this tab's quote after a reload
         setLineItems(saved.lineItems);
         setCustomerName(saved.customerName ?? "");
+        setMissingTests(saved.missingTests ?? "");
       }
     } catch {
       // Storage blocked or unreadable — start with an empty quote.
@@ -134,11 +142,11 @@ export function QuoteProvider({
   useEffect(() => {
     if (!restored) return;
     try {
-      window.sessionStorage.setItem(QUOTE_STORAGE_KEY, JSON.stringify({ locationId, lineItems, customerName }));
+      window.sessionStorage.setItem(QUOTE_STORAGE_KEY, JSON.stringify({ locationId, lineItems, customerName, missingTests }));
     } catch {
       // Storage blocked — the quote just won't survive a reload.
     }
-  }, [restored, locationId, lineItems, customerName]);
+  }, [restored, locationId, lineItems, customerName, missingTests]);
 
   const addLineItems = useCallback((items: QuotationLineItem[]) => {
     setLineItems((prev) => {
@@ -215,6 +223,7 @@ export function QuoteProvider({
     setLineItems([]);
     // The next quote is for a new customer.
     setCustomerName("");
+    setMissingTests("");
     toast("Quotation cleared.");
   }, [lineItems.length]);
 
@@ -232,6 +241,8 @@ export function QuoteProvider({
       clear,
       customerName,
       setCustomerName,
+      missingTests,
+      setMissingTests,
     }),
     [
       locations,
@@ -244,6 +255,7 @@ export function QuoteProvider({
       applyPackage,
       clear,
       customerName,
+      missingTests,
     ]
   );
 
