@@ -54,10 +54,11 @@ test("a quote with only IST or only OST tests leaves the other's columns out", (
   }
 });
 
-test("copied as text: every row has the same eight columns", () => {
+test("copied as text: every row has the same columns, with none for missing tests when nothing is missing", () => {
   const lines = quoteTableText(buildQuoteTable(mixed, fasting)).split("\n");
   assert.equal(lines.length, 5);
-  for (const row of lines) assert.equal(row.split("\t").length, 8);
+  assert.doesNotMatch(lines[0], /MISSING/);
+  for (const row of lines) assert.equal(row.split("\t").length, 7);
   assert.match(lines[4], /\t425\.00 AED$/);
 });
 

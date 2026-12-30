@@ -12,7 +12,7 @@ import { WHATSAPP_TEMPLATES } from "./templates";
  * asked for, its name and price under IST or OST, whether it needs fasting,
  * and the tests we couldn't offer; then the IST and OST totals, with the
  * grand total down the last column. A quote with no IST tests has no IST
- * columns, and the same for OST. One model feeds the preview, the copied
+ * columns, and the same for OST and for missing tests. One model feeds the preview, the copied
  * table and the copied picture, so the three always match.
  */
 export interface QuoteTable {
@@ -66,12 +66,13 @@ export function buildQuoteTable(
     { heading: "IST TESTS", items: ist },
     { heading: "OST TESTS", items: ost },
   ].filter((section) => section.items.length > 0);
+  const hasMissing = missing.length > 0;
   const cells = [
     ...sections.flatMap((section) =>
       section.items.map((item) => [
         ...sections.flatMap((column) => (column === section ? [nameOf(item), formatCurrency(item.price)] : ["", ""])),
         fastingOf(item),
-        "",
+        ...(hasMissing ? [""] : []),
       ])
     ),
     ...missing.map((name) => [...sections.flatMap(() => ["", ""]), "", name]),
@@ -81,11 +82,11 @@ export function buildQuoteTable(
       "TEST NAMES",
       ...sections.flatMap((section) => [section.heading, "PRICES"]),
       "FASTING",
-      "MISSING TESTS",
+      ...(hasMissing ? ["MISSING TESTS"] : []),
       "GRAND TOTAL",
     ],
     rows: cells.map((row, index) => [String(index + 1), ...row]),
-    totals: ["", ...sections.flatMap((section) => ["", totalOf(section.items)]), "", ""],
+    totals: ["", ...sections.flatMap((section) => ["", totalOf(section.items)]), "", ...(hasMissing ? [""] : [])],
     grandTotal: formatCurrency(quotation.total),
     notes: [
       ...(quotation.freeHomeCollection ? [WHATSAPP_TEMPLATES.freeHomeCollection] : []),
